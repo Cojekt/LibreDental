@@ -135,8 +135,8 @@ optional links). `CASCADE` is only acceptable for configuration (currently
    (columns added by `ALTER TABLE` move to where the schema file declares them), which is
    harmless as long as no SQL uses `SELECT *` or positional `INSERT ... VALUES`.
 
-5. Seed data lives in `internal/storage/sqlite/seed.go`, not in migrations. The `INSERT`s in
-   `schema/billing.sql` are ignored by Atlas, so the squash cannot lose them.
+5. Seed data lives solely in `internal/storage/sqlite/seed.go` (not in migrations or
+   `schema/billing.sql`), so squashing migrations cannot lose seed rows.
 6. `task test`, then `task demo` (the demo generator applies the new baseline from scratch).
 
 ---
