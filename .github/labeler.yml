@@ -1,0 +1,43 @@
+migrations:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "internal/storage/sqlite/schema/**"
+          - "internal/storage/sqlite/migrations/**"
+          - "internal/storage/sqlite/audit_schema/**"
+          - "internal/storage/sqlite/audit_migrations/**"
+          - "internal/storage/sqlite/atlas.hcl"
+
+audit:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "internal/domain/audit.go"
+          - "internal/services/audit_service*.go"
+          - "internal/storage/sqlite/audit_*.go"
+          - "internal/storage/sqlite/audit_schema/**"
+          - "internal/storage/sqlite/audit_migrations/**"
+
+backend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*.go"
+          - "go.mod"
+          - "go.sum"
+
+frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "frontend/**"
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "Taskfile.yml"
+          - "tasks/**"
+          - "build/**"
+
+docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**"
+          - "*.md"

@@ -124,6 +124,10 @@ workflow file rather than assuming, since it can drift from `Taskfile.yml`.
   removed emojis project-wide — keep it that way).
 - Comments should be sparse and explain *why*, not *what* — match the existing style
   of terse, low-comment Go and Svelte code.
+- PR titles follow Conventional Commits (`<type>(<optional scope>): <summary>`, e.g.
+  `fix(billing): round claim totals to cents`), since the title becomes the squash
+  commit on `main`. Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`,
+  `ci`, `chore`, `revert`. Checked by `.github/workflows/pr-title.yml`.
 
 ## Database migrations
 
