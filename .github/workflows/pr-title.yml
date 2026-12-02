@@ -2,6 +2,8 @@ name: PR Title
 
 # Squash merges use the PR title as the commit message on main, so only the title
 # is linted, not individual commits. Not a required check yet.
+# pull_request_target (so fork PRs can get the comment) is blocked in public repos
+# unless the repo's Actions event policy allows this workflow file.
 on:
   pull_request_target:
     types: [opened, edited, synchronize, reopened]
@@ -14,7 +16,7 @@ jobs:
     name: Conventional PR title
     runs-on: ubuntu-latest
     steps:
-      - uses: amannn/action-semantic-pull-request@v6
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         id: lint
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -32,7 +34,7 @@ jobs:
             revert
           requireScope: false
 
-      - uses: marocchino/sticky-pull-request-comment@v3.0.5
+      - uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
         if: always() && steps.lint.outputs.error_message != null
         with:
           header: pr-title-lint
@@ -54,7 +56,7 @@ jobs:
 
             Editing the title re-runs this check; this comment disappears once it passes.
 
-      - uses: marocchino/sticky-pull-request-comment@v3.0.5
+      - uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
         if: steps.lint.outputs.error_message == null
         with:
           header: pr-title-lint
