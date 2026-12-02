@@ -93,12 +93,14 @@ func (s *NotificationService) SetProviderConfig(token string, providerName strin
 	}
 	// Audit first so a config change can never land without a trail (same as BillingService.SetProviderConfig).
 	if err := s.auditService.LogAction(token, domain.AuditActionUpdate, "notification_provider_config",
-		"Updated configuration for notification provider "+providerName); err != nil {
+		"Attempting to update configuration for notification provider "+providerName); err != nil {
 		return fmt.Errorf("failed to log audit, provider config not saved: %w", err)
 	}
 	if err := s.secrets.SetProviderConfig(providerName, config); err != nil {
-		_ = s.auditService.LogAction(token, domain.AuditActionUpdate, "notification_provider_config",
-			fmt.Sprintf("Failed to save configuration for notification provider %s: %v", providerName, err))
+		if auditErr := s.auditService.LogAction(token, domain.AuditActionUpdate, "notification_provider_config",
+			fmt.Sprintf("Failed to save configuration for notification provider %s: %v", providerName, err)); auditErr != nil {
+			return fmt.Errorf("%w (audit logging also failed: %v)", err, auditErr)
+		}
 		return err
 	}
 	return nil

@@ -345,7 +345,7 @@ func TestNotificationService_SetProviderConfig_PersistenceFailureAuditsWithoutSe
 		if strings.Contains(l.Details, secretVal) {
 			t.Errorf("Audit entry must not contain secret value, got %q", l.Details)
 		}
-		if strings.Contains(l.Details, "Updated configuration for notification provider "+provider) {
+		if strings.Contains(l.Details, "Attempting to update configuration for notification provider "+provider) {
 			sawAttempt = true
 		}
 		if strings.Contains(l.Details, "Failed to save configuration for notification provider "+provider) {
@@ -354,6 +354,72 @@ func TestNotificationService_SetProviderConfig_PersistenceFailureAuditsWithoutSe
 	}
 	if !sawAttempt || !sawFailure {
 		t.Errorf("Expected both attempt and failure audit entries, got sawAttempt=%v sawFailure=%v", sawAttempt, sawFailure)
+	}
+}
+
+type failAfterNAuditRepo struct {
+	storage.AuditRepository
+	remaining int
+	err       error
+}
+
+func (r *failAfterNAuditRepo) Log(ctx context.Context, entry *domain.AuditLogEntry) error {
+	if r.remaining <= 0 {
+		return r.err
+	}
+	r.remaining--
+	return r.AuditRepository.Log(ctx, entry)
+}
+
+func TestNotificationService_SetProviderConfig_PersistenceAndFollowUpAuditFailure(t *testing.T) {
+	svc, auditSvc, _ := newTestNotificationService(t)
+	const provider = "mock_email_both_fail"
+	const secretVal = "super-secret-both-fail"
+
+	followUpAuditErr := errors.New("audit disk full")
+	wrappedAuditSvc := NewAuditService(&failAfterNAuditRepo{
+		AuditRepository: auditSvc.repo,
+		remaining:       1,
+		err:             followUpAuditErr,
+	}, svc.practiceRepo)
+	svc.auditService = wrappedAuditSvc
+	token, err := wrappedAuditSvc.CreateSession("prov_1", "1234")
+	if err != nil {
+		t.Fatalf("Failed to create session: %v", err)
+	}
+
+	keychainErr := errors.New("keychain locked")
+	keyring.MockInitWithError(keychainErr)
+	t.Cleanup(keyring.MockInit)
+
+	err = svc.SetProviderConfig(token, provider, map[string]string{
+		"api_key": secretVal,
+	})
+	if !errors.Is(err, keychainErr) || !strings.Contains(err.Error(), "audit logging also failed: audit disk full") {
+		t.Fatalf("Expected both keychain and follow-up audit errors, got: %v", err)
+	}
+
+	logs, err := wrappedAuditSvc.GetAuditLogs(token, "", 50, "")
+	if err != nil {
+		t.Fatalf("Failed to read audit logs: %v", err)
+	}
+	sawAttempt := false
+	for _, l := range logs {
+		if l.Resource != "notification_provider_config" {
+			continue
+		}
+		if strings.Contains(l.Details, secretVal) {
+			t.Errorf("Audit entry must not contain secret value, got %q", l.Details)
+		}
+		if strings.Contains(l.Details, "Updated configuration for notification provider "+provider) {
+			t.Errorf("Initial audit entry must not imply success, got %q", l.Details)
+		}
+		if strings.Contains(l.Details, "Attempting to update configuration for notification provider "+provider) {
+			sawAttempt = true
+		}
+	}
+	if !sawAttempt {
+		t.Error("Expected initial attempt audit entry to be recorded")
 	}
 }
 
