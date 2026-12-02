@@ -1,0 +1,14 @@
+go.mod
+  h_46a62801059d09 6-9,12,14,16,20-21,25,27,30,32,34,37,40,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6a92643ee5a2d4fbac13fb48ef2982535c00fdab",
+  "prompts": {},
+  "humans": {
+    "h_46a62801059d09": {
+      "author": "RedMarcher <weijiixu@gmail.com>"
+    }
+  }
+}
