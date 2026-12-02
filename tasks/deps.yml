@@ -36,7 +36,7 @@ tasks:
       - go mod tidy
 
   # Keeps the wails3 CLI binary and the frontend's @wailsio/runtime package
-  # pinned to the exact same beta as the wails Go module, since all three
+  # pinned to the exact same release as the wails Go module, since all three
   # drift independently otherwise (this is what broke bundle lookups once
   # before: go.mod moved ahead while the CLI and npm runtime stayed behind).
   # Not internal: unlike `update`, this never changes go.mod/package.json
