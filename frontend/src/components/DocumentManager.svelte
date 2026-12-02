@@ -203,7 +203,7 @@
   async function downloadAndCreateObjectURL(doc: Document, overrideType?: string): Promise<string> {
     const base64 = await DocumentService.GetDocumentBase64(auth.token, doc.id);
     if (!base64) {
-      throw new Error("Empty document");
+      throw new Error(m.doc_err_empty());
     }
     const binaryString = atob(base64);
     const len = binaryString.length;
