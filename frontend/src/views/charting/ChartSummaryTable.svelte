@@ -147,7 +147,8 @@
           {#each currentChart.conditions || [] as cond}
             <tr class="hover:bg-slate-800/40 transition-colors">
               <td class="py-3 px-4 font-bold text-sky-400">
-                {m.billing_claim_tooth_label()} {getToothLabel(cond.tooth_number, currentToothSystem)}
+                {m.billing_claim_tooth_label()}
+                {getToothLabel(cond.tooth_number, currentToothSystem)}
                 <span class="text-[10px] text-slate-500 font-normal">
                   {m.charting_th_internal_no()}{cond.tooth_number})
                 </span>
