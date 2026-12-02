@@ -1,0 +1,63 @@
+name: PR Title
+
+# Squash merges use the PR title as the commit message on main, so only the title
+# is linted, not individual commits. Not a required check yet.
+# pull_request_target (so fork PRs can get the comment) is blocked in public repos
+# unless the repo's Actions event policy allows this workflow file.
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  lint:
+    name: Conventional PR title
+    runs-on: ubuntu-latest
+    steps:
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        id: lint
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            refactor
+            perf
+            test
+            build
+            ci
+            chore
+            revert
+          requireScope: false
+
+      - uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        if: always() && steps.lint.outputs.error_message != null
+        with:
+          header: pr-title-lint
+          message: |
+            The PR title should follow [Conventional Commits](https://www.conventionalcommits.org/), since it becomes the squash-merge commit message:
+
+            ```
+            <type>(<optional scope>): <summary>
+            ```
+
+            Examples: `fix(billing): round claim totals to cents`, `feat: add recall reminders`, `chore(deps): bump svelte`
+
+            Allowed types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
+
+            Details:
+            ```
+            ${{ steps.lint.outputs.error_message }}
+            ```
+
+            Editing the title re-runs this check; this comment disappears once it passes.
+
+      - uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        if: steps.lint.outputs.error_message == null
+        with:
+          header: pr-title-lint
+          delete: true
