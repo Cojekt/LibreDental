@@ -90,7 +90,10 @@
 
   function addBreak(hour: BusinessHourDay) {
     if (!hour.breaks) hour.breaks = [];
-    hour.breaks = [...hour.breaks, { name: "Break", start_time: "12:00", end_time: "13:00" }];
+    hour.breaks = [
+      ...hour.breaks,
+      { name: m.clinic_hours_break_default(), start_time: "12:00", end_time: "13:00" },
+    ];
   }
 
   function removeBreak(hour: BusinessHourDay, index: number) {
@@ -380,7 +383,7 @@
     provId = "";
     provName = "";
     provRole = "dentist";
-    provSpecialty = "General Dentistry";
+    provSpecialty = m.clinic_op_type_general();
     provLicense = "";
     provNpi = "";
     provTaxonomy = "";
