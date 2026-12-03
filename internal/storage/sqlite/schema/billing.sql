@@ -80,7 +80,6 @@ CREATE TABLE IF NOT EXISTS fee_schedules (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_fee_schedules_provider ON fee_schedules(country_code, code, provider_id) WHERE provider_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_fee_schedules_practice ON fee_schedules(country_code, code) WHERE provider_id IS NULL;
 
-
 CREATE TABLE insurance_providers (
  id TEXT NOT NULL PRIMARY KEY,
  name TEXT NOT NULL,
