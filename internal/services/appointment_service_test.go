@@ -145,3 +145,76 @@ func TestAppointmentService(t *testing.T) {
 		t.Errorf("Changing to an unknown status: expected ErrInvalidInput, got %v", err)
 	}
 }
+
+func TestAppointmentService_AuditResourceIDs(t *testing.T) {
+	tempDir := t.TempDir()
+	db, err := sqlite.Open(filepath.Join(tempDir, "svc.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+	auditDb, err := sqlite.OpenAudit(filepath.Join(tempDir, "audit.db"))
+	if err != nil {
+		t.Fatalf("open audit db: %v", err)
+	}
+	defer auditDb.Close()
+
+	configRepo := sqlite.NewPracticeConfigRepository(db)
+	if err := configRepo.SaveProvider(context.Background(), &domain.Provider{ID: "test_user", Name: "Test User", Pin: "1234", IsActive: true}); err != nil {
+		t.Fatalf("save provider: %v", err)
+	}
+	auditService := services.NewAuditService(sqlite.NewAuditRepository(auditDb), configRepo)
+	token, err := auditService.CreateSession("test_user", "1234")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if err := configRepo.SaveProvider(context.Background(), &domain.Provider{ID: "prov_1", Name: "Dr One", IsActive: true}); err != nil {
+		t.Fatalf("save provider: %v", err)
+	}
+	if err := configRepo.SaveOperatory(context.Background(), &domain.Operatory{ID: "chair_1", Name: "Chair 1", IsActive: true}); err != nil {
+		t.Fatalf("save operatory: %v", err)
+	}
+	patientService := services.NewPatientService(sqlite.NewPatientRepository(db), auditService)
+	p, err := patientService.CreatePatient(token, &domain.Patient{ID: "pat_001", FirstName: "Alice", LastName: "Smith"})
+	if err != nil {
+		t.Fatalf("create patient: %v", err)
+	}
+
+	service := services.NewAppointmentService(sqlite.NewAppointmentRepository(db), auditService)
+	start := time.Date(2026, 8, 3, 10, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 8, 3, 11, 0, 0, 0, time.UTC)
+	appt, err := service.CreateAppointment(token, &domain.Appointment{
+		PatientID: p.ID, ProviderID: "prov_1", OperatoryID: "chair_1",
+		StartTime: start, EndTime: end, Status: domain.AppointmentStatusScheduled, Reason: "Consultation",
+	})
+	if err != nil {
+		t.Fatalf("create appointment: %v", err)
+	}
+	// Status change uses the same update path, so it must carry the ID too.
+	if _, err := service.UpdateAppointmentStatus(token, appt.ID, string(domain.AppointmentStatusConfirmed)); err != nil {
+		t.Fatalf("update status: %v", err)
+	}
+	if err := service.DeleteAppointment(token, appt.ID); err != nil {
+		t.Fatalf("delete appointment: %v", err)
+	}
+
+	entries, err := auditService.GetAuditLogs(token, p.ID, 100, "")
+	if err != nil {
+		t.Fatalf("get audit logs: %v", err)
+	}
+	for _, action := range []domain.AuditAction{domain.AuditActionCreate, domain.AuditActionUpdate, domain.AuditActionDelete} {
+		var found *domain.AuditLogEntry
+		for _, e := range entries {
+			if e.Resource == "appointment" && e.Action == action {
+				found = e
+				break
+			}
+		}
+		if found == nil {
+			t.Fatalf("no appointment audit entry for action %s", action)
+		}
+		if found.ResourceID != appt.ID {
+			t.Errorf("appointment %s audit resource_id = %q, want %q", action, found.ResourceID, appt.ID)
+		}
+	}
+}

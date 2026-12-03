@@ -94,7 +94,7 @@ func (s *AppointmentService) CreateAppointment(token string, a *domain.Appointme
 	if err != nil {
 		return nil, fmt.Errorf("failed to create appointment: %w", err)
 	}
-	if err := s.auditService.LogPatientAction(token, domain.AuditActionCreate, a.PatientID, "appointment", "Created appointment"); err != nil {
+	if err := s.auditService.logPatientResourceAction(token, domain.AuditActionCreate, a.PatientID, "appointment", a.ID, "Created appointment"); err != nil {
 		fmt.Printf("Warning: failed to log audit action: %v\n", err)
 	}
 	return a, nil
@@ -122,7 +122,7 @@ func (s *AppointmentService) update(token string, a *domain.Appointment) (*domai
 	if err != nil {
 		return nil, fmt.Errorf("failed to update appointment: %w", err)
 	}
-	if err := s.auditService.LogPatientAction(token, domain.AuditActionUpdate, a.PatientID, "appointment", "Updated appointment"); err != nil {
+	if err := s.auditService.logPatientResourceAction(token, domain.AuditActionUpdate, a.PatientID, "appointment", a.ID, "Updated appointment"); err != nil {
 		fmt.Printf("Warning: failed to log audit action: %v\n", err)
 	}
 	return a, nil
@@ -140,7 +140,7 @@ func (s *AppointmentService) DeleteAppointment(token string, id string) error {
 	if err != nil {
 		return fmt.Errorf("failed to delete appointment: %w", err)
 	}
-	if err := s.auditService.LogPatientAction(token, domain.AuditActionDelete, appt.PatientID, "appointment", "Deleted appointment"); err != nil {
+	if err := s.auditService.logPatientResourceAction(token, domain.AuditActionDelete, appt.PatientID, "appointment", appt.ID, "Deleted appointment"); err != nil {
 		fmt.Printf("Warning: failed to log audit action: %v\n", err)
 	}
 	return nil
