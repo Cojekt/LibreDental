@@ -731,6 +731,8 @@
       <ProvidersSection
         {providers}
         {canEdit}
+        {countryMeta}
+        {currency}
         {openAddProviderModal}
         {openEditProviderModal}
         {handleDeleteProvider}
