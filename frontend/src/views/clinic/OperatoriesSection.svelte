@@ -5,6 +5,7 @@
   import Input from "../../components/ui/Input.svelte";
   import EmptyState from "../../components/ui/EmptyState.svelte";
   import { m } from "../../paraglide/messages.js";
+  import { operatoryTypeLabel } from "../../lib/labels";
 
   let {
     operatories = [],
@@ -114,7 +115,7 @@
             <div>
               <h4 class="text-sm font-bold text-slate-100">{op.name}</h4>
               <p class="text-xs text-sky-400 capitalize font-medium mt-0.5">
-                {op.type}
+                {operatoryTypeLabel(op.type)}
                 {m.op_room_label()}
                 {op.room_code ? `• ${m.op_code_prefix()} ${op.room_code}` : ""}
               </p>
