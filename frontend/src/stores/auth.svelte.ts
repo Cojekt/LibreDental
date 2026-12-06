@@ -32,8 +32,10 @@ function createAuthStore() {
         return;
       }
     } catch (e) {
+      // The backend could not be asked, which says nothing about the session: keep it stored
+      // so the next load can retry, and show sign-in meanwhile.
       console.error("Failed to restore staff session:", e);
-      if (sessionToken) return;
+      return;
     }
     sessionStorage.removeItem("currentStaffId");
     sessionStorage.removeItem("sessionToken");
@@ -46,7 +48,10 @@ function createAuthStore() {
   }
 
   function commitSession(provider: Provider, token: string) {
-    const oldToken = sessionToken;
+    // A stored session whose restore could not reach the backend is replaced here too.
+    const storedToken =
+      typeof window !== "undefined" ? sessionStorage.getItem("sessionToken") : null;
+    const oldToken = sessionToken || storedToken;
     currentStaffId = provider.id;
     currentStaff = provider;
     sessionToken = token;
@@ -54,7 +59,7 @@ function createAuthStore() {
       sessionStorage.setItem("currentStaffId", provider.id);
       sessionStorage.setItem("sessionToken", token);
     }
-    if (oldToken) {
+    if (oldToken && oldToken !== token) {
       AuditService.DestroySession(oldToken).catch(console.error);
     }
   }

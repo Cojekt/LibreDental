@@ -790,6 +790,9 @@
         operatories = [];
         // The next person to sign in starts from a clean shell, not the last user's screen.
         activeTab = "clinic";
+        searchQuery = "";
+        statusFilter = "active";
+        selectedProvider = "all";
         showPatientModal = false;
         showApptModal = false;
         showConfirmArchivePatient = false;

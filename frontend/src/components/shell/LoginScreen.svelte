@@ -207,7 +207,7 @@
           disabled={isLoggingIn}
           class="w-full btn btn-primary justify-center py-3 font-bold text-sm shadow-md shadow-sky-500/20 mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {isLoggingIn ? "..." : m.staff_login_signin()}
+          {isLoggingIn ? m.common_loading() : m.staff_login_signin()}
         </button>
       </form>
     {/if}
