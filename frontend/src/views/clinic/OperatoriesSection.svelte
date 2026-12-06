@@ -8,7 +8,6 @@
 
   let {
     operatories = [],
-    canEdit = false,
     openAddOperatoryModal,
     openEditOperatoryModal,
     handleDeleteOperatory,
@@ -21,7 +20,6 @@
     opIsActive = $bindable(true),
   }: {
     operatories: Operatory[];
-    canEdit: boolean;
     openAddOperatoryModal: () => void;
     openEditOperatoryModal: (op: Operatory) => void;
     handleDeleteOperatory: (id: string) => void;
@@ -128,26 +126,24 @@
             </span>
           </div>
 
-          {#if canEdit}
-            <div
-              class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/60 text-xs"
+          <div
+            class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/60 text-xs"
+          >
+            <button
+              type="button"
+              onclick={() => openEditOperatoryModal(op)}
+              class="text-sky-400 hover:text-sky-300 font-semibold"
             >
-              <button
-                type="button"
-                onclick={() => openEditOperatoryModal(op)}
-                class="text-sky-400 hover:text-sky-300 font-semibold"
-              >
-                {m.patients_btn_edit()}
-              </button>
-              <button
-                type="button"
-                onclick={() => handleDeleteOperatory(op.id)}
-                class="text-rose-400 hover:text-rose-300 font-semibold"
-              >
-                {m.common_disable()}
-              </button>
-            </div>
-          {/if}
+              {m.patients_btn_edit()}
+            </button>
+            <button
+              type="button"
+              onclick={() => handleDeleteOperatory(op.id)}
+              class="text-rose-400 hover:text-rose-300 font-semibold"
+            >
+              {m.common_disable()}
+            </button>
+          </div>
         </div>
       {/each}
     </div>

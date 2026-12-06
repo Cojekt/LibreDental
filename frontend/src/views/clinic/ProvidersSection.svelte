@@ -14,7 +14,6 @@
 
   let {
     providers = [],
-    canEdit = false,
     openAddProviderModal,
     openEditProviderModal,
     handleDeleteProvider,
@@ -37,7 +36,6 @@
     provHourlyRate = $bindable(0.0),
   }: {
     providers: Provider[];
-    canEdit: boolean;
     openAddProviderModal: () => void;
     openEditProviderModal: (p: Provider) => void;
     handleDeleteProvider: (id: string) => void;
@@ -69,10 +67,9 @@
   let revealedPins = $state<Record<string, string>>({});
   let showModalPin = $state(false);
 
-  // Re-hide PINs after a reload (a PIN may have changed) or when the user signs out.
+  // Re-hide PINs after a reload (a PIN may have changed).
   $effect(() => {
     void providers;
-    void canEdit;
     untrack(() => (revealedPins = {}));
   });
 
@@ -300,73 +297,67 @@
                   <span class="text-slate-500 font-mono tracking-widest">
                     {revealedPins[p.id] ?? "****"}
                   </span>
-                  {#if canEdit}
-                    {@render pinToggle(revealedPins[p.id] !== undefined, () => toggleCardPin(p.id))}
-                  {/if}
+                  {@render pinToggle(revealedPins[p.id] !== undefined, () => toggleCardPin(p.id))}
                 </div>
               {/if}
             </div>
           {/if}
 
-          {#if canEdit}
-            <div
-              class="flex items-center justify-between pt-2 border-t border-slate-800/60 text-xs"
-            >
-              <div>
-                {#if inFlightAction[p.id] === "clockOut"}
-                  <button
-                    type="button"
-                    disabled
-                    class="rounded bg-rose-500/20 text-rose-400 px-3 py-1 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {m.prov_clocking_out()}
-                  </button>
-                {:else if inFlightAction[p.id] === "clockIn"}
-                  <button
-                    type="button"
-                    disabled
-                    class="rounded bg-emerald-500/20 text-emerald-400 px-3 py-1 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {m.prov_clocking_in()}
-                  </button>
-                {:else if activeTimecards[p.id] === undefined}
-                  <span class="text-slate-500 font-semibold italic">{m.common_loading()}</span>
-                {:else if activeTimecards[p.id]}
-                  <button
-                    type="button"
-                    onclick={() => clockOut(p.id)}
-                    class="rounded bg-rose-500/20 text-rose-400 px-3 py-1 font-semibold hover:bg-rose-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {m.prov_clock_out()}
-                  </button>
-                {:else}
-                  <button
-                    type="button"
-                    onclick={() => clockIn(p.id)}
-                    class="rounded bg-emerald-500/20 text-emerald-400 px-3 py-1 font-semibold hover:bg-emerald-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {m.prov_clock_in()}
-                  </button>
-                {/if}
-              </div>
-              <div class="flex items-center gap-2">
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800/60 text-xs">
+            <div>
+              {#if inFlightAction[p.id] === "clockOut"}
                 <button
                   type="button"
-                  onclick={() => openEditProviderModal(p)}
-                  class="text-sky-400 hover:text-sky-300 font-semibold"
+                  disabled
+                  class="rounded bg-rose-500/20 text-rose-400 px-3 py-1 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {m.patients_btn_edit()}
+                  {m.prov_clocking_out()}
                 </button>
+              {:else if inFlightAction[p.id] === "clockIn"}
                 <button
                   type="button"
-                  onclick={() => handleDeleteProvider(p.id)}
-                  class="text-rose-400 hover:text-rose-300 font-semibold"
+                  disabled
+                  class="rounded bg-emerald-500/20 text-emerald-400 px-3 py-1 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {m.common_disable()}
+                  {m.prov_clocking_in()}
                 </button>
-              </div>
+              {:else if activeTimecards[p.id] === undefined}
+                <span class="text-slate-500 font-semibold italic">{m.common_loading()}</span>
+              {:else if activeTimecards[p.id]}
+                <button
+                  type="button"
+                  onclick={() => clockOut(p.id)}
+                  class="rounded bg-rose-500/20 text-rose-400 px-3 py-1 font-semibold hover:bg-rose-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {m.prov_clock_out()}
+                </button>
+              {:else}
+                <button
+                  type="button"
+                  onclick={() => clockIn(p.id)}
+                  class="rounded bg-emerald-500/20 text-emerald-400 px-3 py-1 font-semibold hover:bg-emerald-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {m.prov_clock_in()}
+                </button>
+              {/if}
             </div>
-          {/if}
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onclick={() => openEditProviderModal(p)}
+                class="text-sky-400 hover:text-sky-300 font-semibold"
+              >
+                {m.patients_btn_edit()}
+              </button>
+              <button
+                type="button"
+                onclick={() => handleDeleteProvider(p.id)}
+                class="text-rose-400 hover:text-rose-300 font-semibold"
+              >
+                {m.common_disable()}
+              </button>
+            </div>
+          </div>
         </div>
       {/each}
     </div>

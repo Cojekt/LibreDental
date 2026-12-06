@@ -32,7 +32,7 @@
   import PatientModal from "./components/PatientModal.svelte";
   import AppointmentModal from "./components/AppointmentModal.svelte";
   import SettingsModal from "./components/shell/SettingsModal.svelte";
-  import StaffLoginModal from "./components/shell/StaffLoginModal.svelte";
+  import LoginScreen from "./components/shell/LoginScreen.svelte";
   import ClinicView from "./views/ClinicView.svelte";
   import PatientsView from "./views/PatientsView.svelte";
   import AppointmentsView from "./views/AppointmentsView.svelte";
@@ -48,7 +48,6 @@
   // Settings & Theme
   type ThemeMode = "dark" | "light" | "system";
   let showSettingsModal = $state(false);
-  let showStaffLoginModal = $state(false);
   let theme = $state<ThemeMode>("system");
 
   async function getSystemOSTheme(): Promise<"dark" | "light"> {
@@ -126,6 +125,8 @@
   let countryMeta = $state<CountryConfig | null>(null);
   let supportedCountries = $state<CountryConfig[]>([]);
   let showOnboarding = $state(false);
+  // Nothing renders until startup has decided between onboarding, sign-in and the app.
+  let booting = $state(true);
   let onboardingStep = $state<1 | 2>(1);
 
   // Patient Modal states
@@ -266,7 +267,7 @@
       }
       // Another client created the first provider while this one was on step one.
       if (!auth.token) {
-        await handleAlreadyInitialized();
+        closeOnboarding();
         return;
       }
       showOnboarding = false;
@@ -275,24 +276,18 @@
     } catch (err: any) {
       // A sessionless save is rejected once another client has created the first provider.
       if (!auth.token && errorCode(err) === "unauthorized") {
-        await handleAlreadyInitialized();
+        closeOnboarding();
         return;
       }
       console.error("Failed to save onboarding practice config:", err);
     }
   }
 
-  async function handleInitialProviderCreated() {
+  // Closing onboarding is enough in both cases: a new session loads the clinic data, and
+  // without one the sign-in screen takes over.
+  function closeOnboarding() {
     showOnboarding = false;
     onboardingStep = 1;
-    await loadClinicData();
-  }
-
-  async function handleAlreadyInitialized() {
-    showOnboarding = false;
-    onboardingStep = 1;
-    await loadClinicData();
-    showStaffLoginModal = true;
   }
 
   async function loadClinicData() {
@@ -791,10 +786,22 @@
         patients = [];
         directoryPatients = [];
         appointments = [];
+        providers = [];
+        operatories = [];
+        // The next person to sign in starts from a clean shell, not the last user's screen.
+        activeTab = "clinic";
+        searchQuery = "";
+        statusFilter = "active";
+        selectedProvider = "all";
+        showPatientModal = false;
+        showApptModal = false;
+        showConfirmArchivePatient = false;
+        showConfirmDeleteAppt = false;
         return;
       }
       if (token !== loadedToken) {
         loadedToken = token;
+        loadClinicData();
         refreshPatientLists();
       }
       loadAppointments();
@@ -817,80 +824,11 @@
 
     await checkConfig();
     await checkInitialProvider();
-    await loadClinicData();
+    booting = false;
   });
 </script>
 
-<div
-  class="min-h-screen flex flex-col bg-slate-950 text-slate-100 dark-app-wrapper"
-  data-locale={getLocaleVersion()}
->
-  <Header
-    bind:activeTab
-    onnewpatient={openAddPatientModal}
-    onnewappointment={openAddApptModal}
-    onopensettings={() => (showSettingsModal = true)}
-    onopenstafflogin={() => (showStaffLoginModal = true)}
-  />
-
-  <main class="w-full p-6 sm:p-8 box-border flex-1">
-    {#if activeTab === "clinic"}
-      <ClinicView
-        bind:practiceConfig
-        {countryMeta}
-        {supportedCountries}
-        bind:providers
-        bind:operatories
-        onrefresh={refreshClinic}
-        onrequestlogin={() => (showStaffLoginModal = true)}
-      />
-    {:else if activeTab === "patients"}
-      <PatientsView
-        {patients}
-        loading={loadingPatients}
-        bind:searchQuery
-        bind:statusFilter
-        {countryMeta}
-        onloadpatients={loadPatients}
-        onaddpatient={openAddPatientModal}
-        oneditpatient={openEditPatientModal}
-        onarchivepatient={handleArchivePatient}
-      />
-    {:else if activeTab === "appointments"}
-      <AppointmentsView
-        {appointments}
-        patients={directoryPatients}
-        {providers}
-        {operatories}
-        businessHours={practiceConfig?.business_hours}
-        loading={loadingAppointments}
-        bind:selectedDate
-        bind:selectedProvider
-        bind:viewMode
-        onnewappointment={openAddApptModal}
-        oneditappointment={openEditApptModal}
-        onupdatestatus={handleUpdateApptStatus}
-        ondeleteappointment={handleDeleteAppt}
-      />
-    {:else if activeTab === "charting"}
-      <ChartingView patients={directoryPatients} {providers} {countryMeta} />
-    {:else if activeTab === "billing"}
-      <BillingView patients={directoryPatients} {providers} {countryMeta} />
-    {:else if activeTab === "accounting"}
-      <AccountingView {providers} {countryMeta} />
-    {:else if activeTab === "audit"}
-      <AuditView patients={directoryPatients} />
-    {/if}
-  </main>
-</div>
-
 <SettingsModal bind:showModal={showSettingsModal} bind:theme onchangetheme={applyTheme} />
-
-<StaffLoginModal
-  bind:showModal={showStaffLoginModal}
-  {providers}
-  onlogout={() => (activeTab = "clinic")}
-/>
 
 <OnboardingModal
   bind:showOnboarding
@@ -898,95 +836,163 @@
   {supportedCountries}
   savedCountry={practiceConfig?.country_code}
   oncomplete={handleOnboardingComplete}
-  onprovidercreated={handleInitialProviderCreated}
-  onalreadyinitialized={handleAlreadyInitialized}
+  onprovidercreated={closeOnboarding}
+  onalreadyinitialized={closeOnboarding}
 />
 
-<PatientModal
-  bind:showPatientModal
-  isEditing={isEditingPatient}
-  bind:firstName
-  bind:lastName
-  bind:sex
-  bind:dob
-  bind:email
-  bind:phone
-  bind:phoneSecondary
-  bind:nationalId
-  bind:addressLine1
-  bind:addressLine2
-  bind:city
-  bind:stateProvince
-  bind:postalCode
-  bind:emergencyName
-  bind:emergencyRel
-  bind:emergencyPhone
-  bind:guarantorName
-  bind:guarantorRel
-  bind:guarantorPhone
-  bind:insuranceCarrier
-  bind:insurancePolicy
-  bind:insuranceGroup
-  bind:insuranceIsSubscriber
-  bind:insuranceSubscriberSex
-  bind:insuranceSubscriberAddressLine1
-  bind:insuranceSubscriberAddressLine2
-  bind:insuranceSubscriberCity
-  bind:insuranceSubscriberState
-  bind:insuranceSubscriberPostalCode
-  bind:insurancePayerId
-  bind:insuranceSubscriberFirstName
-  bind:insuranceSubscriberLastName
-  bind:insuranceSubscriberDob
-  bind:insuranceSubscriberRelationship
-  bind:preferredContactMethod
-  bind:preferredLanguage
-  bind:reminderOptIn
-  bind:preferredProviderId
-  bind:referralSource
-  bind:medicalAlerts
-  {countryMeta}
-  configuredProviders={providers}
-  errorMsg={patientError}
-  onsave={handleSavePatient}
-/>
+{#if booting || auth.restoring || showOnboarding}
+  <div class="min-h-screen bg-slate-950 dark-app-wrapper"></div>
+{:else if !auth.token}
+  <LoginScreen onopensettings={() => (showSettingsModal = true)} />
+{:else}
+  <div
+    class="min-h-screen flex flex-col bg-slate-950 text-slate-100 dark-app-wrapper"
+    data-locale={getLocaleVersion()}
+  >
+    <Header
+      bind:activeTab
+      onnewpatient={openAddPatientModal}
+      onnewappointment={openAddApptModal}
+      onopensettings={() => (showSettingsModal = true)}
+      onswitchuser={() => auth.logout()}
+    />
 
-<AppointmentModal
-  bind:showModal={showApptModal}
-  isEditing={isEditingAppt}
-  patients={directoryPatients}
-  errorMsg={apptError}
-  configuredProviders={providers}
-  configuredOperatories={operatories}
-  bind:selectedPatientId={apptPatientId}
-  bind:providerId={apptProviderId}
-  bind:operatoryId={apptOperatoryId}
-  bind:startDateStr={apptStartDateStr}
-  bind:startTimeStr={apptStartTimeStr}
-  bind:endTimeStr={apptEndTimeStr}
-  bind:status={apptStatus}
-  bind:reason={apptReason}
-  bind:notes={apptNotes}
-  appointmentId={isEditingAppt ? editingApptId : ""}
-  onsave={handleSaveAppt}
-  ondelete={() => handleDeleteAppt(editingApptId)}
-/>
+    <main class="w-full p-6 sm:p-8 box-border flex-1">
+      {#if activeTab === "clinic"}
+        <ClinicView
+          bind:practiceConfig
+          {countryMeta}
+          {supportedCountries}
+          bind:providers
+          bind:operatories
+          onrefresh={refreshClinic}
+        />
+      {:else if activeTab === "patients"}
+        <PatientsView
+          {patients}
+          loading={loadingPatients}
+          bind:searchQuery
+          bind:statusFilter
+          {countryMeta}
+          onloadpatients={loadPatients}
+          onaddpatient={openAddPatientModal}
+          oneditpatient={openEditPatientModal}
+          onarchivepatient={handleArchivePatient}
+        />
+      {:else if activeTab === "appointments"}
+        <AppointmentsView
+          {appointments}
+          patients={directoryPatients}
+          {providers}
+          {operatories}
+          businessHours={practiceConfig?.business_hours}
+          loading={loadingAppointments}
+          bind:selectedDate
+          bind:selectedProvider
+          bind:viewMode
+          onnewappointment={openAddApptModal}
+          oneditappointment={openEditApptModal}
+          onupdatestatus={handleUpdateApptStatus}
+          ondeleteappointment={handleDeleteAppt}
+        />
+      {:else if activeTab === "charting"}
+        <ChartingView patients={directoryPatients} {providers} {countryMeta} />
+      {:else if activeTab === "billing"}
+        <BillingView patients={directoryPatients} {providers} {countryMeta} />
+      {:else if activeTab === "accounting"}
+        <AccountingView {providers} {countryMeta} />
+      {:else if activeTab === "audit"}
+        <AuditView patients={directoryPatients} />
+      {/if}
+    </main>
+  </div>
 
-<ConfirmModal
-  bind:showModal={showConfirmArchivePatient}
-  title={m.common_confirm()}
-  message={patientToArchive
-    ? m.confirm_archive_patient({
-        firstName: patientToArchive.first_name,
-        lastName: patientToArchive.last_name,
-      })
-    : ""}
-  onConfirm={executeArchivePatient}
-/>
+  <PatientModal
+    bind:showPatientModal
+    isEditing={isEditingPatient}
+    bind:firstName
+    bind:lastName
+    bind:sex
+    bind:dob
+    bind:email
+    bind:phone
+    bind:phoneSecondary
+    bind:nationalId
+    bind:addressLine1
+    bind:addressLine2
+    bind:city
+    bind:stateProvince
+    bind:postalCode
+    bind:emergencyName
+    bind:emergencyRel
+    bind:emergencyPhone
+    bind:guarantorName
+    bind:guarantorRel
+    bind:guarantorPhone
+    bind:insuranceCarrier
+    bind:insurancePolicy
+    bind:insuranceGroup
+    bind:insuranceIsSubscriber
+    bind:insuranceSubscriberSex
+    bind:insuranceSubscriberAddressLine1
+    bind:insuranceSubscriberAddressLine2
+    bind:insuranceSubscriberCity
+    bind:insuranceSubscriberState
+    bind:insuranceSubscriberPostalCode
+    bind:insurancePayerId
+    bind:insuranceSubscriberFirstName
+    bind:insuranceSubscriberLastName
+    bind:insuranceSubscriberDob
+    bind:insuranceSubscriberRelationship
+    bind:preferredContactMethod
+    bind:preferredLanguage
+    bind:reminderOptIn
+    bind:preferredProviderId
+    bind:referralSource
+    bind:medicalAlerts
+    {countryMeta}
+    configuredProviders={providers}
+    errorMsg={patientError}
+    onsave={handleSavePatient}
+  />
 
-<ConfirmModal
-  bind:showModal={showConfirmDeleteAppt}
-  title={m.common_confirm()}
-  message={m.confirm_delete_appointment()}
-  onConfirm={executeDeleteAppt}
-/>
+  <AppointmentModal
+    bind:showModal={showApptModal}
+    isEditing={isEditingAppt}
+    patients={directoryPatients}
+    errorMsg={apptError}
+    configuredProviders={providers}
+    configuredOperatories={operatories}
+    bind:selectedPatientId={apptPatientId}
+    bind:providerId={apptProviderId}
+    bind:operatoryId={apptOperatoryId}
+    bind:startDateStr={apptStartDateStr}
+    bind:startTimeStr={apptStartTimeStr}
+    bind:endTimeStr={apptEndTimeStr}
+    bind:status={apptStatus}
+    bind:reason={apptReason}
+    bind:notes={apptNotes}
+    appointmentId={isEditingAppt ? editingApptId : ""}
+    onsave={handleSaveAppt}
+    ondelete={() => handleDeleteAppt(editingApptId)}
+  />
+
+  <ConfirmModal
+    bind:showModal={showConfirmArchivePatient}
+    title={m.common_confirm()}
+    message={patientToArchive
+      ? m.confirm_archive_patient({
+          firstName: patientToArchive.first_name,
+          lastName: patientToArchive.last_name,
+        })
+      : ""}
+    onConfirm={executeArchivePatient}
+  />
+
+  <ConfirmModal
+    bind:showModal={showConfirmDeleteAppt}
+    title={m.common_confirm()}
+    message={m.confirm_delete_appointment()}
+    onConfirm={executeDeleteAppt}
+  />
+{/if}

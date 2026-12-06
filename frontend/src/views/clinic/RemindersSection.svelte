@@ -17,11 +17,9 @@
   import { getComputerTimezone } from "$lib/timezones.js";
 
   let {
-    canEdit = false,
     practiceConfig = null,
     onopenprofile,
   }: {
-    canEdit: boolean;
     practiceConfig: PracticeConfig | null;
     onopenprofile?: () => void;
   } = $props();
@@ -70,7 +68,6 @@
 
   async function load() {
     loadError = "";
-    if (!auth.token) return;
     try {
       const [s, r, p, j] = await Promise.all([
         ReminderService.GetReminderSettings(auth.token),
@@ -303,7 +300,7 @@
         <button
           type="button"
           class="btn btn-secondary btn-sm cursor-pointer"
-          disabled={!canEdit || busy}
+          disabled={busy}
           onclick={disable}
         >
           {m.reminders_btn_disable()}
@@ -312,7 +309,7 @@
         <button
           type="button"
           class="btn btn-secondary btn-sm cursor-pointer"
-          disabled={!canEdit || busy || !canTurnOn}
+          disabled={busy || !canTurnOn}
           onclick={requestEnable}
         >
           {m.reminders_btn_enable()}
@@ -333,7 +330,7 @@
         <input
           type="time"
           bind:value={hoursStart}
-          disabled={!canEdit || busy}
+          disabled={busy}
           class="mt-1 block rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-slate-100 disabled:opacity-50"
         />
       </label>
@@ -342,14 +339,14 @@
         <input
           type="time"
           bind:value={hoursEnd}
-          disabled={!canEdit || busy}
+          disabled={busy}
           class="mt-1 block rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-slate-100 disabled:opacity-50"
         />
       </label>
       <button
         type="button"
         class="btn btn-secondary btn-sm cursor-pointer"
-        disabled={!canEdit || busy}
+        disabled={busy}
         onclick={saveHours}
       >
         {m.reminders_btn_save()}
@@ -375,7 +372,7 @@
               <input
                 type="checkbox"
                 checked={rule.enabled}
-                disabled={!canEdit || busy}
+                disabled={busy}
                 onchange={(e) => updateRule(rule.id, { enabled: e.currentTarget.checked })}
               />
               {m.reminders_rule_enabled()}
@@ -386,7 +383,7 @@
             {m.reminders_rule_provider()}
             <select
               value={rule.provider_name}
-              disabled={!canEdit || busy}
+              disabled={busy}
               onchange={(e) => updateRule(rule.id, { provider_name: e.currentTarget.value })}
               class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 disabled:opacity-50"
             >
@@ -402,7 +399,7 @@
               <input
                 type="text"
                 value={rule.subject_template}
-                disabled={!canEdit || busy}
+                disabled={busy}
                 oninput={(e) => updateRule(rule.id, { subject_template: e.currentTarget.value })}
                 class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 disabled:opacity-50"
               />
@@ -414,7 +411,7 @@
             <textarea
               rows={isEmail ? 6 : 3}
               value={rule.body_template}
-              disabled={!canEdit || busy}
+              disabled={busy}
               oninput={(e) => updateRule(rule.id, { body_template: e.currentTarget.value })}
               class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 disabled:opacity-50"
             ></textarea>
@@ -446,7 +443,7 @@
             <button
               type="button"
               class="btn btn-secondary btn-sm cursor-pointer"
-              disabled={!canEdit || busy}
+              disabled={busy}
               onclick={() => saveRule(rule)}
             >
               {m.reminders_btn_save()}

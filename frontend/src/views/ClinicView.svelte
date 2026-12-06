@@ -20,7 +20,6 @@
   import { m } from "../paraglide/messages.js";
   import { isValidNpi, isValidTaxonomyCode } from "$lib/identifiers.js";
   import { handleError } from "$lib/error.js";
-  import { untrack } from "svelte";
   import ConfirmModal from "../components/ui/ConfirmModal.svelte";
 
   let {
@@ -30,7 +29,6 @@
     providers = $bindable([]),
     operatories = $bindable([]),
     onrefresh,
-    onrequestlogin,
   }: {
     practiceConfig: PracticeConfig | null;
     countryMeta?: CountryConfig | null;
@@ -38,11 +36,7 @@
     providers: Provider[];
     operatories: Operatory[];
     onrefresh: () => Promise<void>;
-    onrequestlogin: () => void;
   } = $props();
-
-  // Anyone can view clinic setup, but changes require a signed-in provider so they're audited.
-  let canEdit = $derived(!!auth.token);
 
   let activeSubTab = $state<
     "profile" | "hours" | "providers" | "operatories" | "documents" | "integrations" | "reminders"
@@ -307,17 +301,6 @@
     profileMessage = null;
   }
 
-  $effect(() => {
-    if (canEdit) return;
-    untrack(() => {
-      if (isEditingProfile) cancelEditProfile();
-      showProviderModal = false;
-      showOperatoryModal = false;
-      showConfirmDeleteProvider = false;
-      showConfirmDeleteOperatory = false;
-    });
-  });
-
   async function handleSaveConfig() {
     npi = npi.trim();
     if (npi && !isValidNpi(npi)) {
@@ -567,15 +550,7 @@
         </div>
       {/if}
 
-      {#if !canEdit}
-        <button
-          type="button"
-          onclick={onrequestlogin}
-          class="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-        >
-          {m.clinic_signin_to_edit()}
-        </button>
-      {:else if activeSubTab === "profile" || activeSubTab === "hours"}
+      {#if activeSubTab === "profile" || activeSubTab === "hours"}
         <div class="flex items-center gap-2">
           {#if !isEditingProfile}
             <button
@@ -730,7 +705,6 @@
     {:else if activeSubTab === "providers"}
       <ProvidersSection
         {providers}
-        {canEdit}
         {openAddProviderModal}
         {openEditProviderModal}
         {handleDeleteProvider}
@@ -755,7 +729,6 @@
     {:else if activeSubTab === "operatories"}
       <OperatoriesSection
         {operatories}
-        {canEdit}
         {openAddOperatoryModal}
         {openEditOperatoryModal}
         {handleDeleteOperatory}
@@ -770,13 +743,9 @@
     {:else if activeSubTab === "documents"}
       <DocumentManager bind:openUploadModal={triggerUploadDocument} />
     {:else if activeSubTab === "integrations"}
-      <IntegrationsSection {canEdit} />
+      <IntegrationsSection />
     {:else if activeSubTab === "reminders"}
-      <RemindersSection
-        {canEdit}
-        {practiceConfig}
-        onopenprofile={() => (activeSubTab = "profile")}
-      />
+      <RemindersSection {practiceConfig} onopenprofile={() => (activeSubTab = "profile")} />
     {/if}
   </div>
 </div>
