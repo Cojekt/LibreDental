@@ -193,8 +193,8 @@ enforced in Go, not in the UI.
   Known intentional exceptions: login/session handling (`CreateSession`, `DestroySession`,
   `VerifyProviderPin`, `ListProviders` for the login picker, with PINs masked), first-run
   `CreateInitialProvider` (gated atomically on "no active providers"), the clinic profile
-  and operatory list shown read-only before sign-in (`GetConfig`, `ListOperatories`),
-  country metadata (`GetSupportedCountries`, `GetCountryConfig`), locale/theme/window
+  and operatory list (`GetConfig`, `ListOperatories`; the UI no longer shows them before
+  sign-in, and gating them is tracked in #296), country metadata (`GetSupportedCountries`, `GetCountryConfig`), locale/theme/window
   settings, provider-name lists, and the procedure-code/bundle/fee catalogs. `SecretsService` is not bound (check
   `main.go`), so its methods don't need a token. Known open item: `TimecardService`
   reads (staff payroll) are still ungated.

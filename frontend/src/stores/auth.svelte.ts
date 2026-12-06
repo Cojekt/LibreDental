@@ -6,40 +6,38 @@ function createAuthStore() {
   let currentStaff = $state<Provider | null>(null);
   let sessionToken = $state<string>("");
 
-  // Load initial state from sessionStorage if in browser
+  // A stored session is only trusted once the backend confirms it, so the app never renders
+  // behind a token that has expired or belongs to a provider who was since deactivated.
+  let restoring = $state(false);
   if (typeof window !== "undefined") {
     const storedId = sessionStorage.getItem("currentStaffId");
     const storedToken = sessionStorage.getItem("sessionToken");
     if (storedId && storedToken) {
-      currentStaffId = storedId;
-      sessionToken = storedToken;
-      // Fetch the full provider object
-      fetchStaffDetails(storedId);
+      restoring = true;
+      restoreSession(storedId, storedToken).finally(() => (restoring = false));
     }
   }
 
-  async function fetchStaffDetails(id: string) {
-    const attemptToken = sessionToken;
+  async function restoreSession(id: string, token: string) {
     try {
       const providers = await PracticeConfigService.ListProviders();
-      if (currentStaffId !== id || sessionToken !== attemptToken) return;
       const provider = (providers as Provider[])?.find((p) => p.id === id && p.is_active);
-      if (provider) {
-        const fetchedUser = await AuditService.GetSessionUser(sessionToken);
-        if (currentStaffId !== id || sessionToken !== attemptToken) return;
-        if (fetchedUser && fetchedUser.id === provider.id) {
-          currentStaff = provider;
-        } else {
-          logout();
-        }
-      } else {
-        // Provider might have been deleted
-        logout();
+      const sessionUser = provider ? await AuditService.GetSessionUser(token) : null;
+      // A sign-in that completed while this was in flight wins.
+      if (sessionToken) return;
+      if (provider && sessionUser?.id === provider.id) {
+        currentStaffId = id;
+        currentStaff = provider;
+        sessionToken = token;
+        return;
       }
     } catch (e) {
-      console.error("Failed to fetch staff details:", e);
-      // Transient failures shouldn't log the user out; preserve the session.
+      console.error("Failed to restore staff session:", e);
+      if (sessionToken) return;
     }
+    sessionStorage.removeItem("currentStaffId");
+    sessionStorage.removeItem("sessionToken");
+    AuditService.DestroySession(token).catch(console.error);
   }
 
   async function login(provider: Provider, pin: string) {
@@ -84,6 +82,9 @@ function createAuthStore() {
     },
     get token() {
       return sessionToken;
+    },
+    get restoring() {
+      return restoring;
     },
     login,
     commitSession,
