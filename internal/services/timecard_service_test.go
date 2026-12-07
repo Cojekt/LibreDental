@@ -3,12 +3,15 @@ package services_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/LibreDental/libredental/internal/domain"
 	"github.com/LibreDental/libredental/internal/services"
+	"github.com/LibreDental/libredental/internal/storage"
 	"github.com/LibreDental/libredental/internal/storage/sqlite"
 )
 
@@ -156,5 +159,50 @@ func TestTimecardService_ClockRequiresSession(t *testing.T) {
 	}
 	if _, err := service.ClockOut(token, "prov_clock"); err != nil {
 		t.Fatalf("Expected ClockOut with session to succeed, got %v", err)
+	}
+}
+
+type wrappedNotFoundTimecardRepo struct {
+	storage.TimecardRepository
+}
+
+func (wrappedNotFoundTimecardRepo) GetActiveTimecard(context.Context, string) (*domain.Timecard, error) {
+	return nil, fmt.Errorf("lookup timecard: %w", storage.ErrNotFound)
+}
+
+func TestTimecardService_GetActiveTimecardWrappedNotFound(t *testing.T) {
+	service := services.NewTimecardService(wrappedNotFoundTimecardRepo{}, nil, nil)
+
+	tc, err := service.GetActiveTimecard("prov_1")
+	if err != nil {
+		t.Fatalf("GetActiveTimecard with wrapped ErrNotFound: want nil error, got %v", err)
+	}
+	if tc != nil {
+		t.Fatalf("GetActiveTimecard with wrapped ErrNotFound: want nil timecard, got %+v", tc)
+	}
+}
+
+type wrappedNotFoundClockInRepo struct {
+	storage.TimecardRepository
+}
+
+func (wrappedNotFoundClockInRepo) GetActiveTimecard(context.Context, string) (*domain.Timecard, error) {
+	return nil, fmt.Errorf("lookup timecard: %w", storage.ErrNotFound)
+}
+
+type failingProviderListRepo struct {
+	storage.PracticeConfigRepository
+}
+
+func (failingProviderListRepo) ListProviders(context.Context) ([]*domain.Provider, error) {
+	return nil, errors.New("providers unavailable")
+}
+
+func TestTimecardService_ClockInWrappedNotFound(t *testing.T) {
+	service := services.NewTimecardService(wrappedNotFoundClockInRepo{}, failingProviderListRepo{}, nil)
+
+	_, err := service.ClockIn("", "prov_1")
+	if err == nil || !strings.Contains(err.Error(), "failed to fetch providers") {
+		t.Fatalf("ClockIn with wrapped ErrNotFound: want to reach provider lookup, got %v", err)
 	}
 }
