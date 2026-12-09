@@ -490,7 +490,7 @@
         id: opId,
         name: opName,
         room_code: opRoomCode,
-        type: opType as any,
+        type: opType as OperatoryType,
         is_active: opIsActive,
       };
 

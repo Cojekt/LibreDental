@@ -90,9 +90,12 @@ type Provider struct {
 type OperatoryType string
 
 const (
-	OperatoryTypeGeneral OperatoryType = "general"
-	OperatoryTypeHygiene OperatoryType = "hygiene"
-	OperatoryTypeSurgery OperatoryType = "surgery"
+	OperatoryTypeGeneral      OperatoryType = "general"
+	OperatoryTypeHygiene      OperatoryType = "hygiene"
+	OperatoryTypeSurgery      OperatoryType = "surgery"
+	OperatoryTypeOrtho        OperatoryType = "ortho"
+	OperatoryTypePediatric    OperatoryType = "pediatric"
+	OperatoryTypeConsultation OperatoryType = "consultation"
 )
 
 type Operatory struct {
