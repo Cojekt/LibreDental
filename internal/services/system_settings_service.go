@@ -16,6 +16,9 @@ import (
 	"github.com/LibreDental/libredental/internal/app"
 )
 
+// ErrSystemSettingsDesktopOnly is returned when a local desktop setting or host action is requested in LAN server mode.
+var ErrSystemSettingsDesktopOnly = errors.New("changing local desktop settings is only available in the desktop app")
+
 // Window defines the interface required by SystemSettingsService to interact with the application window.
 type Window interface {
 	IsFullscreen() bool
@@ -163,6 +166,10 @@ func (s *SystemSettingsService) persistConfigLocked(cfg AppConfig) error {
 
 // FlushConfig forces config persistence to disk immediately.
 func (s *SystemSettingsService) FlushConfig() error {
+	if app.IsServerBuild() {
+		return ErrSystemSettingsDesktopOnly
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -192,6 +199,9 @@ func (s *SystemSettingsService) GetWindowSize() (int, int, error) {
 
 // SaveWindowSize updates window dimensions in memory and debounces persistence to config.json.
 func (s *SystemSettingsService) SaveWindowSize(width, height int) error {
+	if app.IsServerBuild() {
+		return ErrSystemSettingsDesktopOnly
+	}
 	if width < 400 || height < 300 {
 		return nil
 	}
@@ -235,6 +245,9 @@ func (s *SystemSettingsService) GetTheme() (string, error) {
 
 // SetTheme persists the application theme preference ("dark", "light", or "system") in config.json.
 func (s *SystemSettingsService) SetTheme(theme string) error {
+	if app.IsServerBuild() {
+		return ErrSystemSettingsDesktopOnly
+	}
 	if theme != "light" && theme != "dark" && theme != "system" {
 		return fmt.Errorf("invalid theme mode: %s", theme)
 	}
@@ -268,6 +281,9 @@ func (s *SystemSettingsService) GetWindowMode() (string, error) {
 
 // SetWindowMode persists the window mode and applies it live if a Wails window is attached.
 func (s *SystemSettingsService) SetWindowMode(mode string) error {
+	if app.IsServerBuild() {
+		return ErrSystemSettingsDesktopOnly
+	}
 	if mode != "window" && mode != "fullscreen" {
 		return fmt.Errorf("invalid window mode: %s", mode)
 	}
@@ -337,6 +353,10 @@ func (s *SystemSettingsService) GetDataDir() (string, error) {
 
 // OpenDataDir opens the local application data / save directory in the native OS file manager.
 func (s *SystemSettingsService) OpenDataDir() error {
+	if app.IsServerBuild() {
+		return ErrSystemSettingsDesktopOnly
+	}
+
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
@@ -407,6 +427,9 @@ func (s *SystemSettingsService) GetLanguage() (string, error) {
 
 // SetLanguage persists the UI language preference.
 func (s *SystemSettingsService) SetLanguage(lang string) error {
+	if app.IsServerBuild() {
+		return ErrSystemSettingsDesktopOnly
+	}
 	if lang == "" {
 		return errors.New("language tag must not be empty")
 	}
