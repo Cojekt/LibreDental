@@ -427,7 +427,10 @@ func (r *PracticeConfigRepository) DeleteOperatory(ctx context.Context, id strin
 	}
 
 	rows, err := res.RowsAffected()
-	if err == nil && rows == 0 {
+	if err != nil {
+		return fmt.Errorf("failed to delete operatory: %w", err)
+	}
+	if rows == 0 {
 		return storage.ErrNotFound
 	}
 	return nil

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -46,7 +47,7 @@ func (s *TimecardService) ClockIn(token string, providerID string) (*domain.Time
 
 	// Check if already clocked in
 	active, err := s.timecardRepo.GetActiveTimecard(ctx, providerID)
-	if err != nil && err != storage.ErrNotFound {
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
 		return nil, fmt.Errorf("failed to check active timecard: %w", err)
 	}
 	if active != nil {
@@ -124,7 +125,7 @@ func (s *TimecardService) GetActiveTimecard(providerID string) (*domain.Timecard
 	ctx := context.Background()
 	tc, err := s.timecardRepo.GetActiveTimecard(ctx, providerID)
 	if err != nil {
-		if err == storage.ErrNotFound {
+		if errors.Is(err, storage.ErrNotFound) {
 			return nil, nil // Not an error to not be clocked in
 		}
 		return nil, fmt.Errorf("failed to fetch active timecard: %w", err)
