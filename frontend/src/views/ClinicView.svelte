@@ -729,7 +729,7 @@
         {providers}
         {canEdit}
         {countryMeta}
-        {currency}
+        currency={practiceConfig?.currency ?? ""}
         {openAddProviderModal}
         {openEditProviderModal}
         {handleDeleteProvider}
