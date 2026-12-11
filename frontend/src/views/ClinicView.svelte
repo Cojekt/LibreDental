@@ -705,6 +705,8 @@
     {:else if activeSubTab === "providers"}
       <ProvidersSection
         {providers}
+        {countryMeta}
+        currency={practiceConfig?.currency ?? ""}
         {openAddProviderModal}
         {openEditProviderModal}
         {handleDeleteProvider}
