@@ -26,7 +26,7 @@
     const gen = ++requestGen;
     if (!refresh) entries = [];
     error = "";
-    if (!auth.token || (!patient && !appointment)) {
+    if (!patient && !appointment) {
       entries = [];
       return;
     }

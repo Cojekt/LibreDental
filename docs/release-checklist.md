@@ -135,8 +135,8 @@ optional links). `CASCADE` is only acceptable for configuration (currently
    (columns added by `ALTER TABLE` move to where the schema file declares them), which is
    harmless as long as no SQL uses `SELECT *` or positional `INSERT ... VALUES`.
 
-5. Seed data lives in `internal/storage/sqlite/seed.go`, not in migrations. The `INSERT`s in
-   `schema/billing.sql` are ignored by Atlas, so the squash cannot lose them.
+5. Seed data lives solely in `internal/storage/sqlite/seed.go` (not in migrations or
+   `schema/billing.sql`), so squashing migrations cannot lose seed rows.
 6. `task test`, then `task demo` (the demo generator applies the new baseline from scratch).
 
 ---
@@ -192,12 +192,14 @@ enforced in Go, not in the UI.
 
   Known intentional exceptions: login/session handling (`CreateSession`, `DestroySession`,
   `VerifyProviderPin`, `ListProviders` for the login picker, with PINs masked), first-run
-  `CreateInitialProvider` (gated atomically on "no active providers"), the clinic profile
-  and operatory list shown read-only before sign-in (`GetConfig`, `ListOperatories`),
-  country metadata (`GetSupportedCountries`, `GetCountryConfig`), locale/theme/window
-  settings, provider-name lists, and the procedure-code/bundle/fee catalogs. `SecretsService` is not bound (check
-  `main.go`), so its methods don't need a token. Known open item: `TimecardService`
-  reads (staff payroll) are still ungated.
+  `CreateInitialProvider` (gated atomically on "no active providers"), country metadata
+  (`GetSupportedCountries`, `GetCountryConfig`), locale/theme/window settings,
+  provider-name lists, and the procedure-code/bundle/fee catalogs. `SecretsService` is not
+  bound (check `main.go`), so its methods don't need a token. Known open items:
+  `TimecardService` reads (staff payroll) are still ungated, and so are the clinic profile
+  and operatory list (`GetConfig`, `ListOperatories`; tracked in #296). The app still
+  calls `GetConfig` before sign-in at boot to decide whether to show onboarding, so
+  gating it needs a sessionless replacement for that check.
 - Server builds refuse the Wails runtime `Application` object (`Quit`, `Hide`, `Show`) on
   `/wails/runtime` before the transport runs (`internal/app/runtime_guard.go`). These are
   not bound methods, so the scan above does not see them.

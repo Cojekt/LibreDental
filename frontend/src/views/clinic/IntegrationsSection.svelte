@@ -6,8 +6,6 @@
   import { handleError } from "$lib/error.js";
   import ProgramBridgesPanel from "./ProgramBridgesPanel.svelte";
 
-  let { canEdit = false }: { canEdit: boolean } = $props();
-
   // Generic list-providers / get-config / set-config panel state, parameterized by which
   // Wails service backs it (BillingService for claims clearinghouses, NotificationService
   // for email/SMS/voice vendors), both backed by SecretsService on the Go side.
@@ -99,7 +97,7 @@
     }
 
     async function saveProviderConfig() {
-      if (!canEdit || !selectedProvider || providerConfigError) return;
+      if (!selectedProvider || providerConfigError) return;
       isSavingConfig = true;
       saveStatus = null;
       const reqProvider = selectedProvider;
@@ -300,7 +298,7 @@
   // Sends with the saved settings, not the ones being edited, so it checks what reminders use.
   async function sendTestMessage() {
     const provider = notificationsPanel.selectedProvider;
-    if (!canEdit || !provider || !testRecipient.trim()) return;
+    if (!provider || !testRecipient.trim()) return;
     isSendingTest = true;
     testStatus = null;
     // Staff can switch providers while a send is in flight; its result belongs only to the
@@ -328,10 +326,7 @@
   // Also locked while saving: the save payload is captured when it starts, so a toggle
   // mid-save would show a mode that was never persisted.
   const claimsTestModeDisabled = $derived(
-    !canEdit ||
-      !claimsPanel.selectedProvider ||
-      claimsPanel.isLoadingConfig ||
-      claimsPanel.isSavingConfig
+    !claimsPanel.selectedProvider || claimsPanel.isLoadingConfig || claimsPanel.isSavingConfig
   );
 
   // Registered clearinghouses exist, but none serve the practice's country.
@@ -407,8 +402,7 @@
                 placeholder={claimsPanel.secretSaved("api_key")
                   ? m.integrations_secret_saved_placeholder()
                   : m.integrations_placeholder_api_key()}
-                disabled={!canEdit ||
-                  !claimsPanel.selectedProvider ||
+                disabled={!claimsPanel.selectedProvider ||
                   claimsPanel.isLoadingConfig ||
                   claimsPanel.isSavingConfig}
                 class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none disabled:opacity-50"
@@ -417,7 +411,7 @@
                 <button
                   type="button"
                   class="mt-1 text-xs text-slate-400 underline cursor-pointer disabled:opacity-50"
-                  disabled={!canEdit || claimsPanel.isLoadingConfig || claimsPanel.isSavingConfig}
+                  disabled={claimsPanel.isLoadingConfig || claimsPanel.isSavingConfig}
                   onclick={() => claimsPanel.removeSecret("api_key")}
                 >
                   {m.integrations_secret_remove()}
@@ -461,8 +455,7 @@
             <button
               type="button"
               class="btn btn-secondary btn-sm bg-slate-800 text-white border-slate-700 hover:bg-slate-700 px-4 py-1 rounded-md text-xs cursor-pointer"
-              disabled={!canEdit ||
-                !claimsPanel.selectedProvider ||
+              disabled={!claimsPanel.selectedProvider ||
                 claimsPanel.isSavingConfig ||
                 claimsPanel.isLoadingConfig ||
                 claimsPanel.providerConfigError}
@@ -526,8 +519,7 @@
                       value={notificationsPanel.fieldValue(field.key) || field.options[0].value}
                       onchange={(e) =>
                         notificationsPanel.setFieldValue(field.key, e.currentTarget.value)}
-                      disabled={!canEdit ||
-                        notificationsPanel.isLoadingConfig ||
+                      disabled={notificationsPanel.isLoadingConfig ||
                         notificationsPanel.isSavingConfig}
                       class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none disabled:opacity-50"
                     >
@@ -546,8 +538,7 @@
                         ? m.integrations_secret_saved_placeholder()
                         : field.placeholder?.()}
                       autocomplete="off"
-                      disabled={!canEdit ||
-                        notificationsPanel.isLoadingConfig ||
+                      disabled={notificationsPanel.isLoadingConfig ||
                         notificationsPanel.isSavingConfig}
                       class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none disabled:opacity-50"
                     />
@@ -555,8 +546,7 @@
                       <button
                         type="button"
                         class="mt-1 text-xs text-slate-400 underline cursor-pointer disabled:opacity-50"
-                        disabled={!canEdit ||
-                          notificationsPanel.isLoadingConfig ||
+                        disabled={notificationsPanel.isLoadingConfig ||
                           notificationsPanel.isSavingConfig}
                         onclick={() => notificationsPanel.removeSecret(field.key)}
                       >
@@ -587,8 +577,7 @@
             <button
               type="button"
               class="btn btn-secondary btn-sm bg-slate-800 text-white border-slate-700 hover:bg-slate-700 px-4 py-1 rounded-md text-xs cursor-pointer"
-              disabled={!canEdit ||
-                !notificationsPanel.selectedProvider ||
+              disabled={!notificationsPanel.selectedProvider ||
                 notificationsPanel.isSavingConfig ||
                 notificationsPanel.isLoadingConfig ||
                 notificationsPanel.providerConfigError}
@@ -612,13 +601,13 @@
                   id="notification-test-recipient"
                   bind:value={testRecipient}
                   placeholder={m.integrations_test_recipient_placeholder()}
-                  disabled={!canEdit || isSendingTest}
+                  disabled={isSendingTest}
                   class="w-full md:flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none disabled:opacity-50"
                 />
                 <button
                   type="button"
                   class="btn btn-secondary btn-sm bg-slate-800 text-white border-slate-700 hover:bg-slate-700 px-4 py-1 rounded-md text-xs cursor-pointer"
-                  disabled={!canEdit || isSendingTest || !testRecipient.trim()}
+                  disabled={isSendingTest || !testRecipient.trim()}
                   onclick={sendTestMessage}
                 >
                   {isSendingTest ? m.integrations_test_sending() : m.integrations_test_send()}
@@ -644,7 +633,7 @@
         <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
           {m.integrations_section_bridges()}
         </span>
-        <ProgramBridgesPanel {canEdit} />
+        <ProgramBridgesPanel />
       </div>
     </div>
   </div>

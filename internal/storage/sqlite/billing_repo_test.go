@@ -2,6 +2,8 @@ package sqlite_test
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -244,5 +246,35 @@ func TestClaimRepository(t *testing.T) {
 
 	if err := repo.Delete(ctx, "clm_1001"); err != storage.ErrNotFound {
 		t.Errorf("Expected ErrNotFound deleting already deleted claim, got: %v", err)
+	}
+}
+
+type rowsAffectedErrResult struct{}
+
+func (rowsAffectedErrResult) LastInsertId() (int64, error) { return 0, nil }
+func (rowsAffectedErrResult) RowsAffected() (int64, error) {
+	return 0, errors.New("rows affected unavailable")
+}
+
+type rowsAffectedErrExecutor struct {
+	*sql.DB
+}
+
+func (rowsAffectedErrExecutor) ExecContext(context.Context, string, ...any) (sql.Result, error) {
+	return rowsAffectedErrResult{}, nil
+}
+
+func TestClaimRepository_RowsAffectedErrorPropagates(t *testing.T) {
+	repo := sqlite.NewClaimRepository(rowsAffectedErrExecutor{})
+	ctx := context.Background()
+
+	err := repo.Update(ctx, &domain.Claim{ID: "claim_1", LineItems: []domain.ClaimLineItem{}})
+	if err == nil || errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("Update with RowsAffected error: want non-NotFound error, got %v", err)
+	}
+
+	err = repo.Delete(ctx, "claim_1")
+	if err == nil || errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("Delete with RowsAffected error: want non-NotFound error, got %v", err)
 	}
 }
