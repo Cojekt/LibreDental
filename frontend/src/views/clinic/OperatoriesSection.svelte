@@ -5,10 +5,10 @@
   import Input from "../../components/ui/Input.svelte";
   import EmptyState from "../../components/ui/EmptyState.svelte";
   import { m } from "../../paraglide/messages.js";
+  import { operatoryTypeLabel } from "../../lib/labels";
 
   let {
     operatories = [],
-    canEdit = false,
     openAddOperatoryModal,
     openEditOperatoryModal,
     handleDeleteOperatory,
@@ -21,7 +21,6 @@
     opIsActive = $bindable(true),
   }: {
     operatories: Operatory[];
-    canEdit: boolean;
     openAddOperatoryModal: () => void;
     openEditOperatoryModal: (op: Operatory) => void;
     handleDeleteOperatory: (id: string) => void;
@@ -116,7 +115,7 @@
             <div>
               <h4 class="text-sm font-bold text-slate-100">{op.name}</h4>
               <p class="text-xs text-sky-400 capitalize font-medium mt-0.5">
-                {op.type}
+                {operatoryTypeLabel(op.type)}
                 {m.op_room_label()}
                 {op.room_code ? `• ${m.op_code_prefix()} ${op.room_code}` : ""}
               </p>
@@ -128,26 +127,24 @@
             </span>
           </div>
 
-          {#if canEdit}
-            <div
-              class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/60 text-xs"
+          <div
+            class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/60 text-xs"
+          >
+            <button
+              type="button"
+              onclick={() => openEditOperatoryModal(op)}
+              class="text-sky-400 hover:text-sky-300 font-semibold"
             >
-              <button
-                type="button"
-                onclick={() => openEditOperatoryModal(op)}
-                class="text-sky-400 hover:text-sky-300 font-semibold"
-              >
-                {m.patients_btn_edit()}
-              </button>
-              <button
-                type="button"
-                onclick={() => handleDeleteOperatory(op.id)}
-                class="text-rose-400 hover:text-rose-300 font-semibold"
-              >
-                {m.common_disable()}
-              </button>
-            </div>
-          {/if}
+              {m.patients_btn_edit()}
+            </button>
+            <button
+              type="button"
+              onclick={() => handleDeleteOperatory(op.id)}
+              class="text-rose-400 hover:text-rose-300 font-semibold"
+            >
+              {m.common_disable()}
+            </button>
+          </div>
         </div>
       {/each}
     </div>

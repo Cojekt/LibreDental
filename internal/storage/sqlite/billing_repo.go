@@ -112,7 +112,10 @@ func (r *ClaimRepository) Update(ctx context.Context, c *domain.Claim) error {
 	if err != nil {
 		return fmt.Errorf("failed to update claim: %w", err)
 	}
-	rows, _ := res.RowsAffected()
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to update claim: %w", err)
+	}
 	if rows == 0 {
 		return storage.ErrNotFound
 	}
@@ -127,7 +130,10 @@ func (r *ClaimRepository) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf("failed to delete claim: %w", err)
 	}
-	rows, _ := res.RowsAffected()
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to delete claim: %w", err)
+	}
 	if rows == 0 {
 		return storage.ErrNotFound
 	}

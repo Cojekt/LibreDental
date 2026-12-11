@@ -8,13 +8,13 @@
     onnewpatient,
     onnewappointment,
     onopensettings,
-    onopenstafflogin,
+    onswitchuser,
   }: {
     activeTab: string;
     onnewpatient: () => void;
     onnewappointment: () => void;
     onopensettings: () => void;
-    onopenstafflogin: () => void;
+    onswitchuser: () => void;
   } = $props();
 
   import { auth } from "../../stores/auth.svelte.js";
@@ -70,18 +70,28 @@
         </button>
       {/if}
 
+      <span class="max-w-[200px] truncate text-sm font-bold text-slate-100">
+        {auth.currentStaff?.name || m.common_loading()}
+      </span>
+
       <button
         type="button"
-        onclick={onopenstafflogin}
-        class="flex items-center justify-center rounded-xl border px-4 py-2 transition-all shadow-sm cursor-pointer min-w-[140px] font-bold text-sm {auth.currentStaffId
-          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
-          : 'border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20'}"
+        onclick={onswitchuser}
+        class="flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-800/90 px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-700 hover:text-white transition-all shadow-sm cursor-pointer"
       >
-        {#if auth.currentStaffId}
-          {auth.currentStaff?.name || m.common_loading()}
-        {:else}
-          {m.header_staff_not_logged_in()}
-        {/if}
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="h-4 w-4"
+        >
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        {(getLocaleVersion(), m.header_switch_user())}
       </button>
 
       <button

@@ -243,7 +243,7 @@ func TestNotificationService_AppointmentMustBelongToPatient(t *testing.T) {
 }
 
 func TestNotificationService_ProviderConfigRequiresSession(t *testing.T) {
-	svc, _, token := newTestNotificationService(t)
+	svc, auditSvc, token := newTestNotificationService(t)
 
 	if err := svc.SetProviderConfig("bad_token", "mock_email", map[string]string{"api_key": "secret"}); err != ErrUnauthorized {
 		t.Errorf("Expected ErrUnauthorized setting config with invalid token, got: %v", err)
@@ -252,15 +252,174 @@ func TestNotificationService_ProviderConfigRequiresSession(t *testing.T) {
 		t.Errorf("Expected ErrUnauthorized getting config with invalid token, got: %v", err)
 	}
 
-	if err := svc.SetProviderConfig(token, "mock_email", map[string]string{"api_key": "secret"}); err != nil {
+	const secretVal = "super-secret-api-key"
+	if err := svc.SetProviderConfig(token, "mock_email", map[string]string{"api_key": secretVal}); err != nil {
 		t.Fatalf("Failed to set provider config: %v", err)
 	}
 	cfg, err := svc.GetProviderConfig(token, "mock_email")
 	if err != nil {
 		t.Fatalf("Failed to get provider config: %v", err)
 	}
-	if cfg["api_key"] == "" || cfg["api_key"] == "secret" {
+	if cfg["api_key"] == "" || cfg["api_key"] == secretVal {
 		t.Errorf("Expected redacted api_key, got %q", cfg["api_key"])
+	}
+
+	logs, err := auditSvc.GetAuditLogs(token, "", 50, "")
+	if err != nil {
+		t.Fatalf("Failed to read audit logs: %v", err)
+	}
+	found := false
+	for _, l := range logs {
+		if l.Resource == "notification_provider_config" {
+			found = true
+			if strings.Contains(l.Details, secretVal) {
+				t.Errorf("Audit entry must not contain secret value, got %q", l.Details)
+			}
+		}
+	}
+	if !found {
+		t.Error("Expected an audit entry for notification_provider_config")
+	}
+}
+
+func TestNotificationService_SetProviderConfig_AuditFailureDoesNotPersist(t *testing.T) {
+	svc, _, token := newTestNotificationService(t)
+	const provider = "mock_email_audit_fail"
+
+	if err := svc.SetProviderConfig(token, provider, map[string]string{
+		"api_key":      "initial-secret",
+		"from_address": "old@example.com",
+	}); err != nil {
+		t.Fatalf("Failed to seed initial provider config: %v", err)
+	}
+
+	svc.auditService = NewAuditService(failingAuditRepo{}, svc.practiceRepo)
+	failToken, err := svc.auditService.CreateSession("prov_1", "1234")
+	if err != nil {
+		t.Fatalf("Failed to create session: %v", err)
+	}
+
+	err = svc.SetProviderConfig(failToken, provider, map[string]string{
+		"api_key":      "new-secret",
+		"from_address": "new@example.com",
+	})
+	if err == nil || !strings.Contains(err.Error(), "failed to log audit, provider config not saved") {
+		t.Fatalf("Expected audit failure error without saving, got: %v", err)
+	}
+
+	cfg, err := svc.GetProviderConfig(failToken, provider)
+	if err != nil {
+		t.Fatalf("Failed to read provider config: %v", err)
+	}
+	if cfg["from_address"] != "old@example.com" {
+		t.Errorf("Expected prior config to remain intact, got from_address=%q", cfg["from_address"])
+	}
+}
+
+func TestNotificationService_SetProviderConfig_PersistenceFailureAuditsWithoutSecrets(t *testing.T) {
+	svc, auditSvc, token := newTestNotificationService(t)
+	const provider = "mock_email_persist_fail"
+	const secretVal = "super-secret-persist-fail"
+
+	keychainErr := errors.New("keychain locked")
+	keyring.MockInitWithError(keychainErr)
+	t.Cleanup(keyring.MockInit)
+
+	err := svc.SetProviderConfig(token, provider, map[string]string{
+		"api_key":      secretVal,
+		"from_address": "alerts@example.com",
+	})
+	if !errors.Is(err, keychainErr) {
+		t.Fatalf("Expected keychain error %v, got: %v", keychainErr, err)
+	}
+
+	logs, err := auditSvc.GetAuditLogs(token, "", 50, "")
+	if err != nil {
+		t.Fatalf("Failed to read audit logs: %v", err)
+	}
+	var sawAttempt, sawFailure bool
+	for _, l := range logs {
+		if l.Resource != "notification_provider_config" {
+			continue
+		}
+		if strings.Contains(l.Details, secretVal) {
+			t.Errorf("Audit entry must not contain secret value, got %q", l.Details)
+		}
+		if strings.Contains(l.Details, "Attempting to update configuration for notification provider "+provider) {
+			sawAttempt = true
+		}
+		if strings.Contains(l.Details, "Failed to save configuration for notification provider "+provider) {
+			sawFailure = true
+		}
+	}
+	if !sawAttempt || !sawFailure {
+		t.Errorf("Expected both attempt and failure audit entries, got sawAttempt=%v sawFailure=%v", sawAttempt, sawFailure)
+	}
+}
+
+type failAfterNAuditRepo struct {
+	storage.AuditRepository
+	remaining int
+	err       error
+}
+
+func (r *failAfterNAuditRepo) Log(ctx context.Context, entry *domain.AuditLogEntry) error {
+	if r.remaining <= 0 {
+		return r.err
+	}
+	r.remaining--
+	return r.AuditRepository.Log(ctx, entry)
+}
+
+func TestNotificationService_SetProviderConfig_PersistenceAndFollowUpAuditFailure(t *testing.T) {
+	svc, auditSvc, _ := newTestNotificationService(t)
+	const provider = "mock_email_both_fail"
+	const secretVal = "super-secret-both-fail"
+
+	followUpAuditErr := errors.New("audit disk full")
+	wrappedAuditSvc := NewAuditService(&failAfterNAuditRepo{
+		AuditRepository: auditSvc.repo,
+		remaining:       1,
+		err:             followUpAuditErr,
+	}, svc.practiceRepo)
+	svc.auditService = wrappedAuditSvc
+	token, err := wrappedAuditSvc.CreateSession("prov_1", "1234")
+	if err != nil {
+		t.Fatalf("Failed to create session: %v", err)
+	}
+
+	keychainErr := errors.New("keychain locked")
+	keyring.MockInitWithError(keychainErr)
+	t.Cleanup(keyring.MockInit)
+
+	err = svc.SetProviderConfig(token, provider, map[string]string{
+		"api_key": secretVal,
+	})
+	if !errors.Is(err, keychainErr) || !strings.Contains(err.Error(), "audit logging also failed: audit disk full") {
+		t.Fatalf("Expected both keychain and follow-up audit errors, got: %v", err)
+	}
+
+	logs, err := wrappedAuditSvc.GetAuditLogs(token, "", 50, "")
+	if err != nil {
+		t.Fatalf("Failed to read audit logs: %v", err)
+	}
+	sawAttempt := false
+	for _, l := range logs {
+		if l.Resource != "notification_provider_config" {
+			continue
+		}
+		if strings.Contains(l.Details, secretVal) {
+			t.Errorf("Audit entry must not contain secret value, got %q", l.Details)
+		}
+		if strings.Contains(l.Details, "Updated configuration for notification provider "+provider) {
+			t.Errorf("Initial audit entry must not imply success, got %q", l.Details)
+		}
+		if strings.Contains(l.Details, "Attempting to update configuration for notification provider "+provider) {
+			sawAttempt = true
+		}
+	}
+	if !sawAttempt {
+		t.Error("Expected initial attempt audit entry to be recorded")
 	}
 }
 
