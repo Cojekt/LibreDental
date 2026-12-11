@@ -2,11 +2,10 @@ import { test, expect, onboard, createPatient, PROVIDER, type Page } from "./fix
 
 async function signInSecond(page: Page, url: string) {
   await page.goto(url);
-  await page.getByRole("button", { name: "Not logged in", exact: true }).click();
   await page.getByRole("button", { name: new RegExp(PROVIDER.name) }).click();
   await page.locator("#pin-input").fill(PROVIDER.pin);
   await page.getByRole("button", { name: "Sign In", exact: true }).click();
-  await expect(page.getByRole("button", { name: PROVIDER.name, exact: true })).toBeVisible();
+  await expect(page.locator("header").getByText(PROVIDER.name, { exact: true })).toBeVisible();
 }
 
 async function openEdit(page: Page) {

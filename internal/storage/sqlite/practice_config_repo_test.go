@@ -2,6 +2,8 @@ package sqlite_test
 
 import (
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"path/filepath"
 	"sync"
@@ -516,5 +518,71 @@ func TestPracticeConfigRepository_Timezone(t *testing.T) {
 	}
 	if got.Timezone != "America/Los_Angeles" {
 		t.Errorf("Timezone didn't round-trip: %q", got.Timezone)
+	}
+}
+
+type rowsAffectedErrDriver struct {
+	base driver.Driver
+}
+
+func (d rowsAffectedErrDriver) Open(name string) (driver.Conn, error) {
+	c, err := d.base.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	return rowsAffectedErrConn{c}, nil
+}
+
+type rowsAffectedErrConn struct {
+	driver.Conn
+}
+
+func (c rowsAffectedErrConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	ex, ok := c.Conn.(driver.ExecerContext)
+	if !ok {
+		return nil, driver.ErrSkip
+	}
+	res, err := ex.ExecContext(ctx, query, args)
+	if err != nil {
+		return nil, err
+	}
+	return rowsAffectedErrDriverResult{res}, nil
+}
+
+type rowsAffectedErrDriverResult struct {
+	driver.Result
+}
+
+func (rowsAffectedErrDriverResult) RowsAffected() (int64, error) {
+	return 0, errors.New("rows affected unavailable")
+}
+
+func init() {
+	base, err := sql.Open("sqlite", "")
+	if err != nil {
+		panic(err)
+	}
+	sql.Register("sqlite-rows-affected-err", rowsAffectedErrDriver{base: base.Driver()})
+	base.Close()
+}
+
+func TestPracticeConfigRepository_DeleteOperatoryRowsAffectedError(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "test_config_rows.db")
+	db, err := sqlite.Open(dbPath)
+	if err != nil {
+		t.Fatalf("Failed to open sqlite db: %v", err)
+	}
+	db.Close()
+
+	sqlDB, err := sql.Open("sqlite-rows-affected-err", dbPath)
+	if err != nil {
+		t.Fatalf("Failed to open wrapped sqlite db: %v", err)
+	}
+	defer sqlDB.Close()
+
+	repo := sqlite.NewPracticeConfigRepository(&sqlite.DB{DB: sqlDB})
+	err = repo.DeleteOperatory(context.Background(), "op_1")
+	if err == nil || errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("DeleteOperatory with RowsAffected error: want non-NotFound error, got %v", err)
 	}
 }

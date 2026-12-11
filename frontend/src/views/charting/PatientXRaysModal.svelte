@@ -102,7 +102,7 @@
             auth.token,
             patientId,
             docName,
-            "Patient X-Ray / Imaging",
+            m.xray_default_desc(),
             "xray",
             mime,
             base64Data

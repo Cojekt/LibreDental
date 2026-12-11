@@ -1,6 +1,7 @@
 package services_test
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -490,5 +491,53 @@ func TestPracticeConfigService_NewProvidersDoNotOverwriteEachOther(t *testing.T)
 	}
 	if len(providers) != extra+1 {
 		t.Fatalf("Expected %d providers, got %d", extra+1, len(providers))
+	}
+}
+
+type failingDeleteOperatoryRepo struct {
+	storage.PracticeConfigRepository
+}
+
+func (failingDeleteOperatoryRepo) DeleteOperatory(context.Context, string) error {
+	return errors.New("rows affected unavailable")
+}
+
+func TestPracticeConfigService_DeleteOperatoryFailureNotAudited(t *testing.T) {
+	tempDir := t.TempDir()
+	db, err := sqlite.Open(filepath.Join(tempDir, "config.db"))
+	if err != nil {
+		t.Fatalf("Failed to open sqlite db: %v", err)
+	}
+	defer db.Close()
+	auditDb, err := sqlite.OpenAudit(filepath.Join(tempDir, "audit.db"))
+	if err != nil {
+		t.Fatalf("Failed to open audit sqlite db: %v", err)
+	}
+	defer auditDb.Close()
+
+	repo := sqlite.NewPracticeConfigRepository(db)
+	auditService := services.NewAuditService(sqlite.NewAuditRepository(auditDb), repo)
+	token, err := services.NewPracticeConfigService(repo, auditService).CreateInitialProvider(
+		domain.Provider{Name: "Dr. Audit", Pin: "1234"},
+	)
+	if err != nil {
+		t.Fatalf("Failed to create initial provider: %v", err)
+	}
+	before, err := auditService.GetAuditLogs(token, "", 100, "")
+	if err != nil {
+		t.Fatalf("Failed to read audit logs: %v", err)
+	}
+
+	service := services.NewPracticeConfigService(failingDeleteOperatoryRepo{repo}, auditService)
+	if err := service.DeleteOperatory(token, "op_1"); err == nil {
+		t.Fatalf("DeleteOperatory with failing repo: want error, got nil")
+	}
+
+	after, err := auditService.GetAuditLogs(token, "", 100, "")
+	if err != nil {
+		t.Fatalf("Failed to read audit logs: %v", err)
+	}
+	if len(after) != len(before) {
+		t.Fatalf("DeleteOperatory with failing repo: want no new audit entry, got %d -> %d", len(before), len(after))
 	}
 }

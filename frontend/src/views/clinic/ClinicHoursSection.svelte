@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { BusinessHourDay } from "@bindings/domain/models.js";
   import { m } from "../../paraglide/messages.js";
+  import { getLocaleVersion } from "../../stores/locale.svelte.js";
 
   let {
     businessHours = $bindable([]),
@@ -21,6 +22,28 @@
     removeBreak: (hour: BusinessHourDay, index: number) => void;
     syncDayBounds: (hour: BusinessHourDay) => void;
   } = $props();
+
+  function localizeDay(day: string): string {
+    getLocaleVersion(); // subscribe so labels redraw after a language switch
+    switch (day) {
+      case "Monday":
+        return m.clinic_day_monday();
+      case "Tuesday":
+        return m.clinic_day_tuesday();
+      case "Wednesday":
+        return m.clinic_day_wednesday();
+      case "Thursday":
+        return m.clinic_day_thursday();
+      case "Friday":
+        return m.clinic_day_friday();
+      case "Saturday":
+        return m.clinic_day_saturday();
+      case "Sunday":
+        return m.clinic_day_sunday();
+      default:
+        return day;
+    }
+  }
 </script>
 
 <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-6 space-y-6">
@@ -46,7 +69,7 @@
               for={`open-${idx}`}
               class="text-sm font-semibold text-slate-200 cursor-pointer select-none"
             >
-              {hour.day}
+              {localizeDay(hour.day)}
             </label>
           </div>
 

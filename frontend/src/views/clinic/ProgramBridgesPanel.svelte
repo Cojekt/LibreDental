@@ -7,8 +7,6 @@
   import { auth } from "../../stores/auth.svelte.js";
   import { handleError } from "$lib/error.js";
 
-  let { canEdit = false }: { canEdit: boolean } = $props();
-
   // Names must match DefaultProgramBridges in bridge_command_line.go; unknown names show as-is.
   const bridgeLabels: Record<string, () => string> = {
     custom: m.integrations_bridge_name_custom,
@@ -38,7 +36,7 @@
   let saveStatus = $state<{ ok: boolean; msg: string } | null>(null);
 
   const selected = $derived(bridges.find((b) => b.config.name === selectedName) ?? null);
-  const fieldsDisabled = $derived(!canEdit || !selected || isSaving);
+  const fieldsDisabled = $derived(!selected || isSaving);
 
   async function loadBridges() {
     loadError = false;
@@ -80,7 +78,7 @@
   }
 
   async function saveBridge() {
-    if (!canEdit || !selected) return;
+    if (!selected) return;
     isSaving = true;
     saveStatus = null;
     const reqName = selected.config.name;

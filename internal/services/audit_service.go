@@ -129,6 +129,17 @@ func (s *AuditService) LogPatientAction(token string, action domain.AuditAction,
 	return s.logPatientActionAs(auditActor{id: user.ID, name: user.Name}, action, patientID, resource, "", details)
 }
 
+// logPatientResourceAction is LogPatientAction with the affected record's ID, so an entry can
+// name which record of a patient changed. Unexported on purpose: Wails binds exported methods,
+// and in LAN server mode a bound audit writer would let any client forge entries.
+func (s *AuditService) logPatientResourceAction(token string, action domain.AuditAction, patientID, resource, resourceID, details string) error {
+	user := s.GetSessionUser(token)
+	if user == nil {
+		return ErrUnauthorized
+	}
+	return s.logPatientActionAs(auditActor{id: user.ID, name: user.Name}, action, patientID, resource, resourceID, details)
+}
+
 // auditActor is who an audit entry is attributed to: a logged-in staff member, or a system
 // actor (see domain.SystemActorPrefix).
 type auditActor struct {
