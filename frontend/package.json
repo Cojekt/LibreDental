@@ -33,7 +33,7 @@
     "@types/node": "^26.6.11",
     "@typescript/native": "npm:typescript@^7.0.2",
     "jsdom": "^31.0.1",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.59.2",
     "svelte-check": "^4.7.9",
