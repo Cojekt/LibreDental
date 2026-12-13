@@ -10,6 +10,9 @@ import (
 )
 
 func TestSystemSettingsService_JSONStorage(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 
@@ -77,6 +80,9 @@ func TestSystemSettingsService_JSONStorage(t *testing.T) {
 }
 
 func TestSystemSettingsService_WindowSizeBoundaryRoundTrip(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 
@@ -100,6 +106,9 @@ func TestSystemSettingsService_WindowSizeBoundaryRoundTrip(t *testing.T) {
 }
 
 func TestSystemSettingsService_GetEffectiveLocale(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 
@@ -181,6 +190,9 @@ func TestSystemSettingsService_GetEffectiveLocale(t *testing.T) {
 }
 
 func TestSystemSettingsService_RemoveWindowedFullscreen(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 
@@ -198,6 +210,9 @@ func TestSystemSettingsService_RemoveWindowedFullscreen(t *testing.T) {
 }
 
 func TestSystemSettingsService_DebounceAndFlush(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 
@@ -268,6 +283,9 @@ func (m *mockWindow) OnResize(fn func()) { m.onResize = fn }
 func (m *mockWindow) OnClose(fn func())  { m.onClose = fn }
 
 func TestSystemSettingsService_ApplyWindowSettings(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 
