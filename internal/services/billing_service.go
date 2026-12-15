@@ -180,7 +180,7 @@ func (s *BillingService) CreateClaim(token string, c *domain.Claim) (*domain.Cla
 	if err := saveErr; err != nil {
 		return nil, fmt.Errorf("failed to create claim: %w", err)
 	}
-	if err := s.auditService.LogPatientAction(token, domain.AuditActionCreate, c.PatientID, "claim", "Created claim"); err != nil {
+	if err := s.auditService.logPatientResourceAction(token, domain.AuditActionCreate, c.PatientID, "claim", c.ID, "Created claim"); err != nil {
 		return nil, fmt.Errorf("claim created but failed to log audit: %w", err)
 	}
 	return c, nil
@@ -273,9 +273,9 @@ func (s *BillingService) UpdateClaim(token string, c *domain.Claim) (*domain.Cla
 	if err := saveErr; err != nil {
 		return nil, fmt.Errorf("failed to update claim: %w", err)
 	}
-	_ = s.auditService.LogPatientAction(token, domain.AuditActionUpdate, c.PatientID, "claim", "Updated claim")
+	_ = s.auditService.logPatientResourceAction(token, domain.AuditActionUpdate, c.PatientID, "claim", c.ID, "Updated claim")
 	if existing.PatientID != c.PatientID {
-		_ = s.auditService.LogPatientAction(token, domain.AuditActionUpdate, existing.PatientID, "claim", "Reassigned claim to another patient")
+		_ = s.auditService.logPatientResourceAction(token, domain.AuditActionUpdate, existing.PatientID, "claim", c.ID, "Reassigned claim to another patient")
 	}
 	return c, nil
 }
@@ -295,7 +295,7 @@ func (s *BillingService) DeleteClaim(token string, id string) error {
 	}
 	err = s.claimRepo.Delete(context.Background(), id)
 	if err == nil {
-		_ = s.auditService.LogPatientAction(token, domain.AuditActionDelete, c.PatientID, "claim", "Deleted claim")
+		_ = s.auditService.logPatientResourceAction(token, domain.AuditActionDelete, c.PatientID, "claim", c.ID, "Deleted claim")
 	}
 	return err
 }
@@ -437,7 +437,7 @@ func (s *BillingService) RecordPayment(token string, p *domain.Payment) (*domain
 	if err := s.payRepo.Create(context.Background(), p); err != nil {
 		return nil, fmt.Errorf("failed to record payment: %w", err)
 	}
-	_ = s.auditService.LogPatientAction(token, domain.AuditActionCreate, p.PatientID, "payment", "Recorded payment")
+	_ = s.auditService.logPatientResourceAction(token, domain.AuditActionCreate, p.PatientID, "payment", p.ID, "Recorded payment")
 	return p, nil
 }
 
@@ -474,7 +474,7 @@ func (s *BillingService) DeletePayment(token string, id string) error {
 	}
 	err = s.payRepo.Delete(context.Background(), id)
 	if err == nil {
-		_ = s.auditService.LogPatientAction(token, domain.AuditActionDelete, p.PatientID, "payment", "Deleted payment")
+		_ = s.auditService.logPatientResourceAction(token, domain.AuditActionDelete, p.PatientID, "payment", p.ID, "Deleted payment")
 	}
 	return err
 }
@@ -878,7 +878,7 @@ func (s *BillingService) CreateClaimFromChartConditions(token string, patientID 
 		completed = append(completed, cond)
 	}
 
-	_ = s.auditService.LogPatientAction(token, domain.AuditActionCreate, claim.PatientID, "claim", "Created claim from chart")
+	_ = s.auditService.logPatientResourceAction(token, domain.AuditActionCreate, claim.PatientID, "claim", claim.ID, "Created claim from chart")
 	for _, cond := range completed {
 		if err := s.auditService.LogPatientAction(token, domain.AuditActionUpdate, cond.PatientID, "dental_chart", fmt.Sprintf("Marked tooth condition %s completed when billed", cond.ID)); err != nil {
 			fmt.Printf("Warning: failed to log audit action: %v\n", err)
