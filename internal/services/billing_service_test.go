@@ -909,3 +909,92 @@ func TestBillingService_GeneratedIDsAreUniqueWhenCreatedBackToBack(t *testing.T)
 		}
 	}
 }
+
+func TestBillingService_AuditResourceIDs(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, err := sqlite.Open(filepath.Join(tmpDir, "billing.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+	auditDb, err := sqlite.OpenAudit(filepath.Join(tmpDir, "audit.db"))
+	if err != nil {
+		t.Fatalf("open audit db: %v", err)
+	}
+	defer auditDb.Close()
+
+	ctx := context.Background()
+	configRepo := sqlite.NewPracticeConfigRepository(db)
+	if err := configRepo.SaveProvider(ctx, &domain.Provider{ID: "prov_1", Name: "Test Prov", Pin: "1234", IsActive: true}); err != nil {
+		t.Fatalf("save provider: %v", err)
+	}
+	auditSvc := NewAuditService(sqlite.NewAuditRepository(auditDb), configRepo)
+	token, err := auditSvc.CreateSession("prov_1", "1234")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	patientRepo := sqlite.NewPatientRepository(db)
+	for _, id := range []string{"pat_1", "pat_2"} {
+		if err := patientRepo.Create(ctx, &domain.Patient{ID: id, FirstName: "P", LastName: id, Status: domain.StatusActive}); err != nil {
+			t.Fatalf("create patient %s: %v", id, err)
+		}
+	}
+	claimRepo := sqlite.NewClaimRepository(db)
+	procRepo := sqlite.NewProcedureRepository(db)
+	svc := NewBillingService(claimRepo, sqlite.NewPaymentRepository(db), sqlite.NewBundleRepository(db), procRepo, procRepo, sqlite.NewChartRepository(db), patientRepo, configRepo, NewSecretsService(), auditSvc)
+
+	claim, err := svc.CreateClaim(token, &domain.Claim{PatientID: "pat_1", ProviderID: "prov_1", DateOfService: "2026-01-01"})
+	if err != nil {
+		t.Fatalf("create claim: %v", err)
+	}
+	if _, err := svc.UpdateClaim(token, claim); err != nil {
+		t.Fatalf("update claim: %v", err)
+	}
+	// Reassign to another patient: both the new and original attributions must carry the ID.
+	claim.PatientID = "pat_2"
+	if _, err := svc.UpdateClaim(token, claim); err != nil {
+		t.Fatalf("reassign claim: %v", err)
+	}
+	pay, err := svc.RecordPayment(token, &domain.Payment{PatientID: "pat_1", Amount: 1000, Method: domain.PaymentMethodCash, Date: "2026-01-02"})
+	if err != nil {
+		t.Fatalf("record payment: %v", err)
+	}
+	if err := svc.DeletePayment(token, pay.ID); err != nil {
+		t.Fatalf("delete payment: %v", err)
+	}
+	if err := svc.DeleteClaim(token, claim.ID); err != nil {
+		t.Fatalf("delete claim: %v", err)
+	}
+
+	var all []*domain.AuditLogEntry
+	for _, pid := range []string{"pat_1", "pat_2"} {
+		entries, err := auditSvc.GetAuditLogs(token, pid, 200, "")
+		if err != nil {
+			t.Fatalf("get audit logs %s: %v", pid, err)
+		}
+		all = append(all, entries...)
+	}
+	// Every claim and payment mutation entry must name its record.
+	sawReassign := false
+	for _, e := range all {
+		switch e.Resource {
+		case "claim":
+			if e.ResourceID != claim.ID {
+				t.Errorf("claim %s (%q) resource_id = %q, want %q", e.Action, e.Details, e.ResourceID, claim.ID)
+			}
+			if e.Details == "Reassigned claim to another patient" {
+				sawReassign = true
+				if e.PatientID != "pat_1" {
+					t.Errorf("reassign entry attributed to %q, want pat_1", e.PatientID)
+				}
+			}
+		case "payment":
+			if e.ResourceID != pay.ID {
+				t.Errorf("payment %s resource_id = %q, want %q", e.Action, e.ResourceID, pay.ID)
+			}
+		}
+	}
+	if !sawReassign {
+		t.Error("expected a reassign audit entry attributed to the original patient")
+	}
+}
