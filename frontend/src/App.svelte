@@ -192,6 +192,9 @@
   let apptError = $state("");
   let isEditingAppt = $state(false);
   let editingApptId = $state("");
+  // Version the appointment was at when the edit modal opened, carried into the save
+  // so the backend's optimistic-lock check can detect a concurrent change.
+  let editingApptVersion = $state(0);
 
   // Appointment form fields
   let apptPatientId = $state("");
@@ -656,6 +659,7 @@
   function openEditApptModal(appt: Appointment) {
     isEditingAppt = true;
     editingApptId = appt.id;
+    editingApptVersion = appt.version;
     apptPatientId = appt.patient_id;
     apptProviderId = appt.provider_id;
     apptOperatoryId = appt.operatory_id;
@@ -710,6 +714,11 @@
           existing.status = apptStatus as any;
           existing.reason = apptReason;
           existing.notes = apptNotes;
+          // Re-fetching above refreshed the row (and its version) to preserve fields
+          // the form doesn't edit; restore the version the user was actually editing
+          // so a concurrent change is caught as a conflict instead of being silently
+          // overwritten with these now-stale form fields.
+          existing.version = editingApptVersion;
           await AppointmentService.UpdateAppointment(auth.token, existing);
         }
       } else {
