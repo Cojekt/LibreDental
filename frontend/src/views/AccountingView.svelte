@@ -9,9 +9,11 @@
   let {
     providers = [],
     countryMeta = null,
+    currency = "",
   }: {
     providers: Provider[];
     countryMeta?: CountryConfig | null;
+    currency?: string;
   } = $props();
 
   let activeSubtab = $state("payroll");
@@ -31,7 +33,7 @@
     class="flex-1 overflow-auto rounded-xl border border-slate-800/50 bg-slate-900/40 p-6 shadow-sm"
   >
     {#if activeSubtab === "payroll"}
-      <PayrollSection {providers} />
+      <PayrollSection {providers} {countryMeta} {currency} />
     {:else if activeSubtab === "analysis"}
       <AnalyticsSection {countryMeta} />
     {/if}

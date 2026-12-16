@@ -1,19 +1,26 @@
 <script lang="ts">
-  import type { Provider } from "@bindings/domain/models.js";
+  import type { CountryConfig, Provider } from "@bindings/domain/models.js";
   import { TimecardService } from "@bindings/services/index.js";
   import { untrack } from "svelte";
   import { auth } from "../../stores/auth.svelte.js";
   import ConfirmModal from "../../components/ui/ConfirmModal.svelte";
   import EmptyState from "../../components/ui/EmptyState.svelte";
   import { m } from "../../paraglide/messages.js";
+  import { formatCurrency } from "$lib/currency.js";
   import { providerRoleLabel } from "$lib/labels.js";
   import TimecardsModal from "./TimecardsModal.svelte";
 
   let {
     providers = [],
+    countryMeta = null,
+    currency = "",
   }: {
     providers: Provider[];
+    countryMeta?: CountryConfig | null;
+    currency?: string;
   } = $props();
+
+  const displayCurrency = $derived(currency || countryMeta?.default_currency);
 
   let totalOwed = $state<Record<string, number | undefined>>({});
   let providerGen: Record<string, number> = {};
@@ -91,7 +98,8 @@
 
           {#if p.hourly_rate}
             <div class="text-xs font-medium text-emerald-400">
-              {m.prov_wage_prefix()} ${(p.hourly_rate / 100).toFixed(2)}{m.prov_wage_suffix()}
+              {m.prov_wage_prefix()}
+              {formatCurrency(p.hourly_rate, displayCurrency)}{m.prov_wage_suffix()}
             </div>
           {/if}
 
@@ -103,7 +111,7 @@
                   <span class="text-slate-500 text-sm ml-1">...</span>
                 {:else}
                   <span class="text-emerald-400 text-sm ml-1">
-                    ${((totalOwed[p.id] || 0) / 100).toFixed(2)}
+                    {formatCurrency(totalOwed[p.id] || 0, displayCurrency)}
                   </span>
                 {/if}
               </div>
@@ -139,6 +147,8 @@
   bind:showModal={showTimecardsModal}
   providerId={selectedProviderId}
   providerName={selectedProviderName}
+  {countryMeta}
+  {currency}
   onrefresh={loadTotalOwed}
 />
 

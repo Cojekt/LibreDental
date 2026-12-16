@@ -900,7 +900,7 @@
       {:else if activeTab === "billing"}
         <BillingView patients={directoryPatients} {providers} {countryMeta} />
       {:else if activeTab === "accounting"}
-        <AccountingView {providers} {countryMeta} />
+        <AccountingView {providers} {countryMeta} currency={practiceConfig?.currency} />
       {:else if activeTab === "audit"}
         <AuditView patients={directoryPatients} />
       {/if}

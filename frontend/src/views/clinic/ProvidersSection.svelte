@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Provider, Timecard } from "@bindings/domain/models.js";
+  import type { CountryConfig, Provider, Timecard } from "@bindings/domain/models.js";
   import { TimecardService, PracticeConfigService } from "@bindings/services/index.js";
   import { untrack } from "svelte";
   import { auth } from "../../stores/auth.svelte.js";
@@ -10,10 +10,13 @@
   import PhoneInput from "../../components/ui/PhoneInput.svelte";
   import EmptyState from "../../components/ui/EmptyState.svelte";
   import { m } from "../../paraglide/messages.js";
+  import { formatCurrency } from "$lib/currency.js";
   import { providerRoleLabel } from "$lib/labels.js";
 
   let {
     providers = [],
+    countryMeta = null,
+    currency = "",
     openAddProviderModal,
     openEditProviderModal,
     handleDeleteProvider,
@@ -36,6 +39,8 @@
     provHourlyRate = $bindable(0.0),
   }: {
     providers: Provider[];
+    countryMeta?: CountryConfig | null;
+    currency?: string;
     openAddProviderModal: () => void;
     openEditProviderModal: (p: Provider) => void;
     handleDeleteProvider: (id: string) => void;
@@ -57,6 +62,8 @@
     provIsActive: boolean;
     provHourlyRate: number;
   } = $props();
+
+  const displayCurrency = $derived(currency || countryMeta?.default_currency);
 
   let activeTimecards = $state<Record<string, Timecard | null | undefined>>({});
   let inFlightAction = $state<Record<string, "clockIn" | "clockOut" | null>>({});
@@ -276,7 +283,8 @@
             <div class="text-xs text-slate-400 space-y-1 pt-2 border-t border-slate-800">
               {#if p.hourly_rate}
                 <div class="font-medium text-emerald-400">
-                  {m.prov_wage_prefix()} ${(p.hourly_rate / 100).toFixed(2)}{m.prov_wage_suffix()}
+                  {m.prov_wage_prefix()}
+                  {formatCurrency(p.hourly_rate, displayCurrency)}{m.prov_wage_suffix()}
                 </div>
               {/if}
               {#if p.license_number}
