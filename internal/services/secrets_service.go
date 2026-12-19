@@ -25,7 +25,8 @@ func NewSecretsService() *SecretsService {
 	return &SecretsService{}
 }
 
-// GetProviderConfig retrieves and decrypts the configuration for a specific provider.
+// GetProviderConfig reads a provider's configuration from the OS keychain, with secret fields
+// redacted.
 func (s *SecretsService) GetProviderConfig(providerName string) (map[string]string, error) {
 	key := fmt.Sprintf("provider_config_%s", providerName)
 
@@ -51,9 +52,10 @@ func (s *SecretsService) GetProviderConfig(providerName string) (map[string]stri
 	return config, nil
 }
 
-// SetProviderConfig encrypts and stores the configuration for a specific provider. Secret
-// fields left out of config keep their stored value; a secret sent with any value, including
-// "" to clear it, replaces the stored one.
+// SetProviderConfig stores a provider's configuration in the OS keychain as JSON; the
+// keychain, not this service, protects it at rest. Secret fields left out of config keep
+// their stored value; a secret sent with any value, including "" to clear it, replaces the
+// stored one.
 func (s *SecretsService) SetProviderConfig(providerName string, config map[string]string) error {
 	key := fmt.Sprintf("provider_config_%s", providerName)
 	if config == nil {

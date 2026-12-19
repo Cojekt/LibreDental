@@ -1,4 +1,4 @@
-// Mirrors validNPI and taxonomyPattern in internal/services/claim_x12.go so staff see a bad
+// Mirrors ValidNPI and taxonomyPattern in internal/services/claims/x12.go so staff see a bad
 // identifier when they enter it, not when a claim fails to submit.
 export function isValidNpi(npi: string): boolean {
   // Every NPI CMS issues starts with 1 or 2.

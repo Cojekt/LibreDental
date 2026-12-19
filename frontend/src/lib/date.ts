@@ -47,11 +47,12 @@ export function getTodayDateString(): string {
 }
 
 /**
- * Resolve a stored date-only value (e.g. date of birth) to its 'YYYY-MM-DD' calendar date.
- * These are persisted as full timestamps: new records at noon UTC, older UI records at
- * local noon, and seeded/imported records at midnight UTC. Reading a midnight-UTC value in
- * local time lands on the previous day west of Greenwich, so UTC-anchored values (00:00 or
- * 12:00 UTC) are read as UTC dates and anything else falls back to the local date.
+ * Resolve a date-only value (e.g. date of birth) to its 'YYYY-MM-DD' calendar date.
+ * The database stores these as 'YYYY-MM-DD' text, but they cross the API as full timestamps:
+ * the backend sends them as midnight UTC and the UI writes them as noon UTC (dateOnlyToISO).
+ * Reading a midnight-UTC value in local time lands on the previous day west of Greenwich, so
+ * UTC-anchored values (00:00 or 12:00 UTC) are read as UTC dates and anything else falls back
+ * to the local date.
  */
 export function getDateOnlyString(input?: string | null): string {
   if (!input) return "";
@@ -71,8 +72,9 @@ export function getDateOnlyString(input?: string | null): string {
 }
 
 /**
- * Convert a 'YYYY-MM-DD' date-only value to the timestamp stored for it (noon UTC), which
- * getDateOnlyString reads back as the same calendar date in every timezone.
+ * Convert a 'YYYY-MM-DD' date-only value to the timestamp sent to the backend for it (noon
+ * UTC), which getDateOnlyString reads back as the same calendar date in every timezone. The
+ * backend keeps only the calendar date.
  */
 export function dateOnlyToISO(dateStr: string): string {
   if (!isValidDateOnly(dateStr)) return "";
