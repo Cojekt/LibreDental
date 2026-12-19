@@ -18,6 +18,7 @@
   import { m } from "../../paraglide/messages.js";
   import { paymentMethodLabel } from "$lib/labels.js";
   import { formatCurrency } from "$lib/currency.js";
+  import { claimTotal } from "$lib/billing.js";
   import { newId } from "$lib/id.js";
   import ConfirmModal from "../../components/ui/ConfirmModal.svelte";
 
@@ -67,10 +68,6 @@
   function patientName(id: string) {
     const p = patients.find((p: Patient) => p.id === id);
     return p ? `${p.first_name} ${p.last_name}` : id;
-  }
-
-  function claimTotal(c: Claim) {
-    return (c.line_items ?? []).reduce((s, i) => s + i.fee, 0);
   }
 
   let requestGenPayments = 0;

@@ -22,6 +22,7 @@
   import { m } from "../../paraglide/messages.js";
   import { claimStatusLabel } from "$lib/labels.js";
   import { formatCurrency } from "$lib/currency.js";
+  import { claimTotal } from "$lib/billing.js";
   import ConfirmModal from "../../components/ui/ConfirmModal.svelte";
   import { handleError } from "$lib/error.js";
   import { newUuid } from "$lib/id.js";
@@ -146,10 +147,6 @@
   function providerName(id: string) {
     const p = providers.find((p: Provider) => p.id === id);
     return p ? p.name : id;
-  }
-
-  function claimTotal(c: Claim) {
-    return (c.line_items ?? []).reduce((s, i) => s + i.fee, 0);
   }
 
   let requestGenClaims = 0;
