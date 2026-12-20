@@ -934,7 +934,7 @@ func TestBillingService_AuditResourceIDs(t *testing.T) {
 		t.Fatalf("create session: %v", err)
 	}
 	patientRepo := sqlite.NewPatientRepository(db)
-	for _, id := range []string{"pat_1", "pat_2"} {
+	for _, id := range []string{"pat_1", "pat_2", "pat_3"} {
 		if err := patientRepo.Create(ctx, &domain.Patient{ID: id, FirstName: "P", LastName: id, Status: domain.StatusActive}); err != nil {
 			t.Fatalf("create patient %s: %v", id, err)
 		}
@@ -966,6 +966,37 @@ func TestBillingService_AuditResourceIDs(t *testing.T) {
 		t.Fatalf("delete claim: %v", err)
 	}
 
+	// Chart-to-claim creation is a separate claim-create path; its audit entry must
+	// name the claim too. A distinct patient keeps it clear of the assertions above.
+	chartRepo := sqlite.NewChartRepository(db)
+	cond := &domain.ToothCondition{
+		ID: "cond_1", PatientID: "pat_3", ToothNumber: 3,
+		ADACode: "D2392", Description: "composite", Status: domain.ToothStatusCompleted, Fee: 10000,
+	}
+	if _, err := chartRepo.SaveCondition(ctx, cond); err != nil {
+		t.Fatalf("save condition: %v", err)
+	}
+	chartClaim, err := svc.CreateClaimFromChartConditions(token, "pat_3", "prov_1", []string{cond.ID})
+	if err != nil {
+		t.Fatalf("create claim from chart: %v", err)
+	}
+	chartEntries, err := auditSvc.GetAuditLogs(token, "pat_3", 200, "")
+	if err != nil {
+		t.Fatalf("get audit logs pat_3: %v", err)
+	}
+	sawChartClaim := false
+	for _, e := range chartEntries {
+		if e.Resource == "claim" && e.Action == domain.AuditActionCreate {
+			sawChartClaim = true
+			if e.ResourceID != chartClaim.ID {
+				t.Errorf("chart-to-claim create resource_id = %q, want %q", e.ResourceID, chartClaim.ID)
+			}
+		}
+	}
+	if !sawChartClaim {
+		t.Error("expected a claim create audit entry for the chart-to-claim path")
+	}
+
 	var all []*domain.AuditLogEntry
 	for _, pid := range []string{"pat_1", "pat_2"} {
 		entries, err := auditSvc.GetAuditLogs(token, pid, 200, "")
@@ -974,11 +1005,14 @@ func TestBillingService_AuditResourceIDs(t *testing.T) {
 		}
 		all = append(all, entries...)
 	}
-	// Every claim and payment mutation entry must name its record.
+	// Every claim and payment mutation entry must name its record, and each expected
+	// action must be present so a mutation that logged nothing fails instead of passing.
+	seen := make(map[string]bool)
 	sawReassign := false
 	for _, e := range all {
 		switch e.Resource {
 		case "claim":
+			seen["claim/"+string(e.Action)] = true
 			if e.ResourceID != claim.ID {
 				t.Errorf("claim %s (%q) resource_id = %q, want %q", e.Action, e.Details, e.ResourceID, claim.ID)
 			}
@@ -989,9 +1023,15 @@ func TestBillingService_AuditResourceIDs(t *testing.T) {
 				}
 			}
 		case "payment":
+			seen["payment/"+string(e.Action)] = true
 			if e.ResourceID != pay.ID {
 				t.Errorf("payment %s resource_id = %q, want %q", e.Action, e.ResourceID, pay.ID)
 			}
+		}
+	}
+	for _, want := range []string{"claim/CREATE", "claim/UPDATE", "claim/DELETE", "payment/CREATE", "payment/DELETE"} {
+		if !seen[want] {
+			t.Errorf("missing audit entry for %s", want)
 		}
 	}
 	if !sawReassign {
