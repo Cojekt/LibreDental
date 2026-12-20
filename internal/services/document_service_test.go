@@ -411,6 +411,10 @@ func TestDocumentService_AuditResourceIDs(t *testing.T) {
 			if found == nil {
 				t.Fatalf("no document audit entry for action %s (patient %q)", action, patientID)
 			}
+			// Clinic documents (patientID "") must stay unattributed to any patient.
+			if found.PatientID != patientID {
+				t.Errorf("document %s audit patient_id = %q, want %q", action, found.PatientID, patientID)
+			}
 			if found.ResourceID != doc.ID {
 				t.Errorf("document %s audit resource_id = %q, want %q (patient %q)", action, found.ResourceID, doc.ID, patientID)
 			}
