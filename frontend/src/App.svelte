@@ -704,21 +704,34 @@
       const endTimeISO = new Date(`${apptStartDateStr}T${apptEndTimeStr}:00`).toISOString();
 
       if (isEditingAppt) {
-        const existing = await AppointmentService.GetAppointment(auth.token, editingApptId);
+        // Snapshot this edit session before awaiting: if the user cancels and opens a
+        // different appointment while the fetch is in flight, the modal fields below
+        // would otherwise belong to the new session and be written onto this record.
+        const edit = {
+          id: editingApptId,
+          version: editingApptVersion,
+          patientId: apptPatientId,
+          providerId: apptProviderId,
+          operatoryId: apptOperatoryId,
+          status: apptStatus,
+          reason: apptReason,
+          notes: apptNotes,
+        };
+        const existing = await AppointmentService.GetAppointment(auth.token, edit.id);
         if (existing) {
-          existing.patient_id = apptPatientId;
-          existing.provider_id = apptProviderId;
-          existing.operatory_id = apptOperatoryId;
+          existing.patient_id = edit.patientId;
+          existing.provider_id = edit.providerId;
+          existing.operatory_id = edit.operatoryId;
           if (startChanged) existing.start_time = startTimeISO;
           if (endChanged) existing.end_time = endTimeISO;
-          existing.status = apptStatus as any;
-          existing.reason = apptReason;
-          existing.notes = apptNotes;
+          existing.status = edit.status as any;
+          existing.reason = edit.reason;
+          existing.notes = edit.notes;
           // Re-fetching above refreshed the row (and its version) to preserve fields
           // the form doesn't edit; restore the version the user was actually editing
           // so a concurrent change is caught as a conflict instead of being silently
           // overwritten with these now-stale form fields.
-          existing.version = editingApptVersion;
+          existing.version = edit.version;
           await AppointmentService.UpdateAppointment(auth.token, existing);
         }
       } else {
