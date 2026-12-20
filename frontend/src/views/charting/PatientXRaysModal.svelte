@@ -37,8 +37,18 @@
   let viewingImageName = $state<string>("");
   let viewingDocId = $state<string | null>(null);
 
+  // Bumped whenever the modal's patient session changes (patient switched or the
+  // modal reopened). The chart keeps this modal mounted and feeds it a live
+  // patientId, so an async response started for one patient can resolve after the
+  // user has switched to another. Each async operation captures this generation
+  // and applies its result only while it still matches, so a stale list, viewer
+  // image, or error can't surface under a different patient. Mirrors the
+  // request-generation guard used for the chart in ChartingView.
+  let requestGen = 0;
+
   async function loadXRays() {
     if (!patientId) return;
+    const gen = requestGen;
     isLoading = true;
     try {
       const filter: DocumentFilter = {
@@ -46,20 +56,37 @@
         type: DocumentType.DocumentTypeXRay,
       };
       const allDocs = (await DocumentService.ListPatientDocuments(auth.token, filter)) || [];
-      documents = allDocs;
+      if (gen === requestGen) documents = allDocs;
     } catch (err) {
-      console.error("Failed to load patient xrays:", err);
+      if (gen === requestGen) console.error("Failed to load patient xrays:", err);
     } finally {
-      isLoading = false;
+      if (gen === requestGen) isLoading = false;
     }
   }
 
   $effect(() => {
-    if (showModal && patientId) {
+    // Re-read both inputs so this runs whenever the patient or open state changes.
+    const show = showModal;
+    const pid = patientId;
+    // New session: invalidate in-flight responses and clear everything tied to the
+    // previous patient so a stale list, viewer, upload status, or pending delete
+    // can never appear under the newly selected patient.
+    requestGen++;
+    documents = [];
+    isLoading = false;
+    isUploading = false;
+    uploadError = "";
+    viewerError = "";
+    viewingImages = [];
+    viewingSkippedCount = 0;
+    viewingTotalFrames = 0;
+    currentFrameIndex = 0;
+    viewingImageName = "";
+    viewingDocId = null;
+    showConfirmDelete = false;
+    xrayToDelete = "";
+    if (show && pid) {
       loadXRays();
-      viewingImages = [];
-      viewingSkippedCount = 0;
-      viewingDocId = null;
     }
   });
 
@@ -77,56 +104,77 @@
     e.preventDefault();
     if (!selectedFile || !docName || !patientId) return;
 
+    // Snapshot the upload target and session before the async file read. If the
+    // user switches to another patient (the live patientId prop) while the file
+    // is being read, the completion callback must still file and audit the
+    // upload under the patient, name and session it was started for, not whoever
+    // is selected when the read finishes.
+    const gen = requestGen;
+    const token = auth.token;
+    const targetPatientId = patientId;
+    const name = docName;
+    const file = selectedFile;
+
     isUploading = true;
     uploadError = "";
 
     try {
-      const lowerName = selectedFile.name.toLowerCase();
-      const lowerType = selectedFile.type.toLowerCase();
+      const lowerName = file.name.toLowerCase();
+      const lowerType = file.type.toLowerCase();
       const isDcm =
         lowerName.endsWith(".dcm") || lowerName.endsWith(".dicom") || lowerType.includes("dicom");
-      const mime = isDcm ? "application/dicom" : selectedFile.type || "image/jpeg";
+      const mime = isDcm ? "application/dicom" : file.type || "image/jpeg";
 
       const reader = new FileReader();
       reader.onload = async (ev) => {
         const result = ev.target?.result as string;
         const base64Data = result.split(",")[1];
         if (!base64Data) {
-          uploadError = m.doc_err_parse();
-          isUploading = false;
+          if (gen === requestGen) {
+            uploadError = m.doc_err_parse();
+            isUploading = false;
+          }
           return;
         }
 
         try {
           await DocumentService.SaveDocumentBase64(
-            auth.token,
-            patientId,
-            docName,
+            token,
+            targetPatientId,
+            name,
             m.xray_default_desc(),
             "xray",
             mime,
             base64Data
           );
-          docName = "";
-          selectedFile = null;
-          if (fileInput) {
-            fileInput.value = "";
+          // Only reset the form and refresh the list if the same patient is still
+          // selected; otherwise this upload belongs to a patient no longer shown.
+          if (gen === requestGen) {
+            docName = "";
+            selectedFile = null;
+            if (fileInput) {
+              fileInput.value = "";
+            }
+            loadXRays();
           }
-          loadXRays();
         } catch (err: any) {
-          uploadError = handleError(err, m.doc_err_upload());
+          if (gen === requestGen) uploadError = handleError(err, m.doc_err_upload());
         } finally {
-          isUploading = false;
+          if (gen === requestGen) isUploading = false;
         }
       };
       reader.onerror = () => {
-        uploadError = m.doc_err_read();
-        isUploading = false;
+        if (gen === requestGen) {
+          uploadError = m.doc_err_read();
+          isUploading = false;
+        }
       };
-      reader.readAsDataURL(selectedFile);
+      reader.readAsDataURL(file);
     } catch (err: any) {
-      uploadError = handleError(err, m.doc_err_start_upload());
-      isUploading = false;
+      if (gen === requestGen) {
+        uploadError = handleError(err, m.doc_err_start_upload());
+        isUploading = false;
+      }
     }
   }
 
@@ -139,17 +187,23 @@
   async function executeDelete() {
     const id = xrayToDelete;
     if (!id) return;
+    const gen = requestGen;
     try {
       await DocumentService.DeleteDocument(auth.token, id);
     } catch (err) {
-      console.error("Failed to delete X-Ray:", err);
-      viewerError = handleError(err, m.doc_err_delete());
+      if (gen === requestGen) {
+        console.error("Failed to delete X-Ray:", err);
+        viewerError = handleError(err, m.doc_err_delete());
+      }
     } finally {
-      xrayToDelete = "";
+      if (gen === requestGen) xrayToDelete = "";
     }
+    // The patient may have switched while the delete was in flight; don't touch
+    // the newly selected patient's list or viewer.
+    if (gen !== requestGen) return;
     // Some errors (audit or file cleanup) arrive after the record is already gone.
     await loadXRays();
-    if (viewingDocId === id && !documents.some((d) => d.id === id)) {
+    if (gen === requestGen && viewingDocId === id && !documents.some((d) => d.id === id)) {
       viewingImages = [];
       viewingSkippedCount = 0;
       viewingDocId = null;
@@ -157,9 +211,11 @@
   }
 
   async function handleView(doc: Document) {
+    const gen = requestGen;
     viewerError = "";
     try {
       const result = await DocumentService.GetDocumentImagesBase64(auth.token, doc.id);
+      if (gen !== requestGen) return;
       if (result && result.image_urls && result.image_urls.length > 0) {
         viewingImages = result.image_urls;
         viewingSkippedCount = result.skipped_indexes?.length ?? 0;
@@ -169,8 +225,10 @@
         viewingDocId = doc.id;
       }
     } catch (err) {
-      console.error("Failed to fetch image data:", err);
-      viewerError = handleError(err, m.doc_err_load_img());
+      if (gen === requestGen) {
+        console.error("Failed to fetch image data:", err);
+        viewerError = handleError(err, m.doc_err_load_img());
+      }
     }
   }
 
