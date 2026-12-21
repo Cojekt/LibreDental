@@ -24,6 +24,7 @@
 
   $effect(() => {
     const currentProviders = providers;
+    void auth.token;
     untrack(() => {
       loadTotalOwed(currentProviders);
     });
@@ -33,7 +34,7 @@
     for (const p of provs) {
       const gen = (providerGen[p.id] = (providerGen[p.id] || 0) + 1);
       try {
-        const owed = await TimecardService.GetTotalOwed(p.id);
+        const owed = await TimecardService.GetTotalOwed(auth.token, p.id);
         if (providerGen[p.id] === gen) {
           totalOwed[p.id] = owed;
         }
