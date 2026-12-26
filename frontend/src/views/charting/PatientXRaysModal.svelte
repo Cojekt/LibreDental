@@ -45,6 +45,10 @@
   // image, or error can't surface under a different patient. Mirrors the
   // request-generation guard used for the chart in ChartingView.
   let requestGen = 0;
+  // Separate per-view id: the patient can stay the same while staff click
+  // between documents, so overlapping viewer requests need their own guard to
+  // keep an earlier click from replacing the image for a later one.
+  let viewGen = 0;
 
   async function loadXRays() {
     if (!patientId) return;
@@ -72,10 +76,18 @@
     // previous patient so a stale list, viewer, upload status, or pending delete
     // can never appear under the newly selected patient.
     requestGen++;
+    viewGen++;
     documents = [];
     isLoading = false;
     isUploading = false;
     uploadError = "";
+    // Drop any staged upload too: a file picked for the previous patient must
+    // not stay selected and immediately uploadable under the new one.
+    selectedFile = null;
+    docName = "";
+    if (fileInput) {
+      fileInput.value = "";
+    }
     viewerError = "";
     viewingImages = [];
     viewingSkippedCount = 0;
@@ -212,10 +224,13 @@
 
   async function handleView(doc: Document) {
     const gen = requestGen;
+    const vGen = ++viewGen;
     viewerError = "";
     try {
       const result = await DocumentService.GetDocumentImagesBase64(auth.token, doc.id);
-      if (gen !== requestGen) return;
+      // Ignore the response if the patient changed (gen) or a later document was
+      // opened (vGen) while this request was in flight.
+      if (gen !== requestGen || vGen !== viewGen) return;
       if (result && result.image_urls && result.image_urls.length > 0) {
         viewingImages = result.image_urls;
         viewingSkippedCount = result.skipped_indexes?.length ?? 0;
@@ -225,7 +240,7 @@
         viewingDocId = doc.id;
       }
     } catch (err) {
-      if (gen === requestGen) {
+      if (gen === requestGen && vGen === viewGen) {
         console.error("Failed to fetch image data:", err);
         viewerError = handleError(err, m.doc_err_load_img());
       }

@@ -175,3 +175,57 @@ it("ignores a stale X-ray viewer response from a previously selected patient", a
 
   expect(screen.queryByRole("img")).toBeNull();
 });
+
+it("shows the last-opened document's image when two viewer requests overlap", async () => {
+  api.list.mockResolvedValue([doc("doc-1", "First Scan"), doc("doc-2", "Second Scan")]);
+  const def1 = deferred<any>();
+  const def2 = deferred<any>();
+  api.images.mockImplementation((_token: string, id: string) =>
+    id === "doc-1" ? def1.promise : def2.promise
+  );
+
+  render(PatientXRaysModal, { showModal: true, patientId: "patient-a" });
+  await screen.findByText("First Scan");
+
+  // Open the first document, then the second before the first resolves.
+  await fireEvent.click(screen.getByRole("button", { name: /First Scan/ }));
+  await fireEvent.click(screen.getByRole("button", { name: /Second Scan/ }));
+
+  // The second (latest) click resolves first and is shown.
+  def2.resolve({
+    image_urls: ["data:image/png;base64,Mg=="],
+    skipped_indexes: [],
+    total_frames: 1,
+  });
+  await waitFor(() => expect(screen.getByRole("img")).toHaveProperty("alt", "Second Scan"));
+
+  // The first (earlier) click resolves late and must not replace the second's image.
+  def1.resolve({
+    image_urls: ["data:image/png;base64,MQ=="],
+    skipped_indexes: [],
+    total_frames: 1,
+  });
+  await settle();
+
+  expect(screen.getByRole("img")).toHaveProperty("alt", "Second Scan");
+});
+
+it("clears a staged upload when the patient changes", async () => {
+  api.list.mockResolvedValue([]);
+  const { rerender } = render(PatientXRaysModal, { showModal: true, patientId: "patient-a" });
+
+  const fileInput = document.getElementById("xray-file") as HTMLInputElement;
+  const file = new File(["data"], "bitewing.jpg", { type: "image/jpeg" });
+  Object.defineProperty(fileInput, "files", { value: [file], configurable: true });
+  await fireEvent.change(fileInput);
+
+  const uploadButton = screen.getByRole("button", { name: "Upload Image" }) as HTMLButtonElement;
+  await waitFor(() => expect(uploadButton.disabled).toBe(false));
+
+  await rerender({ showModal: true, patientId: "patient-b" });
+
+  expect((screen.getByRole("button", { name: "Upload Image" }) as HTMLButtonElement).disabled).toBe(
+    true
+  );
+  expect((document.getElementById("xray-name") as HTMLInputElement).value).toBe("");
+});
