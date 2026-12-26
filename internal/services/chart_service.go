@@ -90,7 +90,7 @@ func (s *ChartService) SaveToothCondition(token string, payload *domain.SaveToot
 		action = domain.AuditActionCreate
 	}
 
-	if err := s.auditService.LogPatientAction(token, action, c.PatientID, "dental_chart", "Saved tooth condition"); err != nil {
+	if err := s.auditService.logPatientResourceAction(token, action, c.PatientID, "dental_chart", c.ID, "Saved tooth condition"); err != nil {
 		fmt.Printf("Warning: failed to log audit action: %v\n", err)
 	}
 	return c, nil
@@ -112,7 +112,7 @@ func (s *ChartService) DeleteToothCondition(token string, id string) error {
 		return fmt.Errorf("failed to delete tooth condition: %w", err)
 	}
 
-	if err := s.auditService.LogPatientAction(token, domain.AuditActionDelete, condition.PatientID, "dental_chart", "Deleted tooth condition"); err != nil {
+	if err := s.auditService.logPatientResourceAction(token, domain.AuditActionDelete, condition.PatientID, "dental_chart", condition.ID, "Deleted tooth condition"); err != nil {
 		fmt.Printf("Warning: failed to log audit action: %v\n", err)
 	}
 	return nil
