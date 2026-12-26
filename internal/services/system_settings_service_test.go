@@ -1,6 +1,7 @@
 package services_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +11,9 @@ import (
 )
 
 func TestSystemSettingsService_JSONStorage(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 
@@ -77,6 +81,9 @@ func TestSystemSettingsService_JSONStorage(t *testing.T) {
 }
 
 func TestSystemSettingsService_WindowSizeBoundaryRoundTrip(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 
@@ -99,13 +106,27 @@ func TestSystemSettingsService_WindowSizeBoundaryRoundTrip(t *testing.T) {
 	}
 }
 
+// seedLanguage writes the language straight into config.json so the locale tests do not
+// depend on SetLanguage, which server builds refuse, and returns a service loaded from disk.
+func seedLanguage(t *testing.T, dir, lang string) *services.SystemSettingsService {
+	t.Helper()
+	data, err := json.Marshal(map[string]string{"language": lang})
+	if err != nil {
+		t.Fatalf("marshal config: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), data, 0o644); err != nil {
+		t.Fatalf("write config.json: %v", err)
+	}
+	return services.NewSystemSettingsService(dir)
+}
+
 func TestSystemSettingsService_GetEffectiveLocale(t *testing.T) {
 	tempDir := t.TempDir()
-	service := services.NewSystemSettingsService(tempDir)
 
 	supported := []string{"en", "fr", "en-US"}
 
 	// 1. Default when language is unconfigured / "system"
+	service := seedLanguage(t, tempDir, "system")
 	effective, err := service.GetEffectiveLocale(supported)
 	if err != nil {
 		t.Fatalf("GetEffectiveLocale failed: %v", err)
@@ -115,10 +136,7 @@ func TestSystemSettingsService_GetEffectiveLocale(t *testing.T) {
 	}
 
 	// 2. Explicitly set to supported language ("fr")
-	err = service.SetLanguage("fr")
-	if err != nil {
-		t.Fatalf("SetLanguage failed: %v", err)
-	}
+	service = seedLanguage(t, tempDir, "fr")
 	effective, err = service.GetEffectiveLocale(supported)
 	if err != nil {
 		t.Fatalf("GetEffectiveLocale failed: %v", err)
@@ -128,10 +146,7 @@ func TestSystemSettingsService_GetEffectiveLocale(t *testing.T) {
 	}
 
 	// 3. Case-insensitive exact match ("FR" -> "fr")
-	err = service.SetLanguage("FR")
-	if err != nil {
-		t.Fatalf("SetLanguage failed: %v", err)
-	}
+	service = seedLanguage(t, tempDir, "FR")
 	effective, err = service.GetEffectiveLocale(supported)
 	if err != nil {
 		t.Fatalf("GetEffectiveLocale failed: %v", err)
@@ -141,10 +156,7 @@ func TestSystemSettingsService_GetEffectiveLocale(t *testing.T) {
 	}
 
 	// 4. Subtag boundary & longest matching parent ("en-US-tx" -> "en-US" instead of "en")
-	err = service.SetLanguage("en-US-tx")
-	if err != nil {
-		t.Fatalf("SetLanguage failed: %v", err)
-	}
+	service = seedLanguage(t, tempDir, "en-US-tx")
 	effective, err = service.GetEffectiveLocale(supported)
 	if err != nil {
 		t.Fatalf("GetEffectiveLocale failed: %v", err)
@@ -154,10 +166,7 @@ func TestSystemSettingsService_GetEffectiveLocale(t *testing.T) {
 	}
 
 	// 5. Raw prefix boundary test ("esperanto" must NOT match "es")
-	err = service.SetLanguage("esperanto")
-	if err != nil {
-		t.Fatalf("SetLanguage failed: %v", err)
-	}
+	service = seedLanguage(t, tempDir, "esperanto")
 	effective, err = service.GetEffectiveLocale([]string{"es", "en"})
 	if err != nil {
 		t.Fatalf("GetEffectiveLocale failed: %v", err)
@@ -167,10 +176,7 @@ func TestSystemSettingsService_GetEffectiveLocale(t *testing.T) {
 	}
 
 	// 6. Set to unsupported language ("de"), should fallback to "en"
-	err = service.SetLanguage("de")
-	if err != nil {
-		t.Fatalf("SetLanguage failed: %v", err)
-	}
+	service = seedLanguage(t, tempDir, "de")
 	effective, err = service.GetEffectiveLocale(supported)
 	if err != nil {
 		t.Fatalf("GetEffectiveLocale failed: %v", err)
@@ -181,6 +187,9 @@ func TestSystemSettingsService_GetEffectiveLocale(t *testing.T) {
 }
 
 func TestSystemSettingsService_RemoveWindowedFullscreen(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 
@@ -198,6 +207,9 @@ func TestSystemSettingsService_RemoveWindowedFullscreen(t *testing.T) {
 }
 
 func TestSystemSettingsService_DebounceAndFlush(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 
@@ -268,6 +280,9 @@ func (m *mockWindow) OnResize(fn func()) { m.onResize = fn }
 func (m *mockWindow) OnClose(fn func())  { m.onClose = fn }
 
 func TestSystemSettingsService_ApplyWindowSettings(t *testing.T) {
+	if app.IsServerBuild() {
+		t.Skip("desktop settings setters are refused in server builds")
+	}
 	tempDir := t.TempDir()
 	service := services.NewSystemSettingsService(tempDir)
 

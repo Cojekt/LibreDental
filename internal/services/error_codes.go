@@ -30,6 +30,7 @@ var errorCodes = []struct {
 	{storage.ErrAlreadyInitialized, "already_initialized"},
 	{ErrBridgesUnavailable, "bridges_unavailable"},
 	{ErrDocumentActionDesktopOnly, "document_desktop_only"},
+	{ErrSystemSettingsDesktopOnly, "system_settings_desktop_only"},
 	{bridges.ErrBridgePathRequired, "bridge_path_required"},
 	{bridges.ErrBridgePathNotAbsolute, "bridge_path_not_absolute"},
 	{bridges.ErrBridgeBatchFile, "bridge_batch_file"},
