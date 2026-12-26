@@ -380,6 +380,15 @@ func (s *DocumentService) OpenDocument(token string, id string) error {
 	return nil
 }
 
+// createExportFile is a variable so tests can simulate a destination whose close fails.
+var createExportFile = func(path string) (io.WriteCloser, error) {
+	f, err := os.Create(path)
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
 // ExportDocumentToPath exports a document to a specific file path.
 func (s *DocumentService) ExportDocumentToPath(token string, id string, destPath string) error {
 	if s.auditService.GetSessionUser(token) == nil {
@@ -402,14 +411,17 @@ func (s *DocumentService) ExportDocumentToPath(token string, id string, destPath
 	}
 	defer input.Close()
 
-	output, err := os.Create(destPath)
+	output, err := createExportFile(destPath)
 	if err != nil {
 		return fmt.Errorf("failed to create destination file: %w", err)
 	}
-	defer output.Close()
 
 	if _, err := io.Copy(output, input); err != nil {
+		_ = output.Close()
 		return fmt.Errorf("failed to write to destination file: %w", err)
+	}
+	if err := output.Close(); err != nil {
+		return fmt.Errorf("failed to close destination file: %w", err)
 	}
 
 	if doc.PatientID != nil {
