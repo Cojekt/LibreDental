@@ -93,9 +93,9 @@ func (s *DocumentService) SaveDocumentBase64(token string, patientID, name, desc
 	doc, err := s.saveDocumentBytes(patientID, name, description, docType, contentType, data)
 	if err == nil {
 		if doc.PatientID != nil {
-			_ = s.auditService.LogPatientAction(token, domain.AuditActionCreate, *doc.PatientID, "document", "Created document")
+			_ = s.auditService.logPatientResourceAction(token, domain.AuditActionCreate, *doc.PatientID, "document", doc.ID, "Created document")
 		} else {
-			_ = s.auditService.LogAction(token, domain.AuditActionCreate, "document", "Created clinic document")
+			_ = s.auditService.logResourceAction(token, domain.AuditActionCreate, "document", doc.ID, "Created clinic document")
 		}
 	}
 	return doc, err
@@ -459,9 +459,9 @@ func (s *DocumentService) DeleteDocument(token string, id string) error {
 	// cleanup below fails, and the file is still cleaned up if the audit write fails.
 	var auditErr error
 	if doc.PatientID != nil {
-		auditErr = s.auditService.LogPatientAction(token, domain.AuditActionDelete, *doc.PatientID, "document", "Deleted document")
+		auditErr = s.auditService.logPatientResourceAction(token, domain.AuditActionDelete, *doc.PatientID, "document", doc.ID, "Deleted document")
 	} else {
-		auditErr = s.auditService.LogAction(token, domain.AuditActionDelete, "document", fmt.Sprintf("Deleted clinic document %s (%s)", doc.ID, doc.Name))
+		auditErr = s.auditService.logResourceAction(token, domain.AuditActionDelete, "document", doc.ID, fmt.Sprintf("Deleted clinic document %s", doc.Name))
 	}
 
 	fullPath := filepath.Join(s.getDocumentsBasePath(), doc.FilePath)

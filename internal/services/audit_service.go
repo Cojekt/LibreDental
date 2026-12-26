@@ -103,22 +103,27 @@ func (s *AuditService) GetSessionUser(token string) *domain.Provider {
 }
 
 func (s *AuditService) LogAction(token string, action domain.AuditAction, resource string, details string) error {
+	return s.logResourceAction(token, action, resource, "", details)
+}
+
+// logResourceAction is LogAction with the affected record's ID, for non-patient resources such
+// as clinic documents. Unexported for the same reason as logPatientResourceAction: an exported,
+// Wails-bound audit writer would let any client in server mode forge entries.
+func (s *AuditService) logResourceAction(token string, action domain.AuditAction, resource, resourceID, details string) error {
 	user := s.GetSessionUser(token)
 	if user == nil {
 		return ErrUnauthorized
 	}
-
-	entry := &domain.AuditLogEntry{
-		ID:        uuid.NewString(),
-		Timestamp: time.Now().UTC(),
-		UserID:    user.ID,
-		UserName:  user.Name,
-		Action:    action,
-		Resource:  resource,
-		Details:   details,
-	}
-
-	return s.repo.Log(context.Background(), entry)
+	return s.repo.Log(context.Background(), &domain.AuditLogEntry{
+		ID:         uuid.NewString(),
+		Timestamp:  time.Now().UTC(),
+		UserID:     user.ID,
+		UserName:   user.Name,
+		Action:     action,
+		Resource:   resource,
+		ResourceID: resourceID,
+		Details:    details,
+	})
 }
 
 func (s *AuditService) LogPatientAction(token string, action domain.AuditAction, patientID string, resource string, details string) error {

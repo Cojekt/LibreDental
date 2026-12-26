@@ -175,7 +175,7 @@ func TestDocumentService(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to query audit log: %v", err)
 		}
-		if len(entries) != 1 || entries[0].Action != domain.AuditActionDelete || !strings.Contains(entries[0].Details, doc.ID) {
+		if len(entries) != 1 || entries[0].Action != domain.AuditActionDelete || entries[0].ResourceID != doc.ID {
 			t.Errorf("Expected the deletion to be audited despite the file error, got %+v", entries)
 		}
 	})
@@ -357,4 +357,67 @@ func (docFailingAuditRepo) Query(context.Context, string, int, string) ([]*domai
 
 func (docFailingAuditRepo) Log(context.Context, *domain.AuditLogEntry) error {
 	return errors.New("audit database unavailable")
+}
+
+func TestDocumentService_AuditResourceIDs(t *testing.T) {
+	tempDir := t.TempDir()
+	db, err := sqlite.Open(filepath.Join(tempDir, "docs.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+	auditDb, err := sqlite.OpenAudit(filepath.Join(tempDir, "audit.db"))
+	if err != nil {
+		t.Fatalf("open audit db: %v", err)
+	}
+	defer auditDb.Close()
+
+	configRepo := sqlite.NewPracticeConfigRepository(db)
+	if err := configRepo.SaveProvider(context.Background(), &domain.Provider{ID: "prov_1", Name: "Test Prov", Pin: "1234", IsActive: true}); err != nil {
+		t.Fatalf("save provider: %v", err)
+	}
+	auditSvc := services.NewAuditService(sqlite.NewAuditRepository(auditDb), configRepo)
+	token, err := auditSvc.CreateSession("prov_1", "1234")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if err := sqlite.NewPatientRepository(db).Create(context.Background(), &domain.Patient{ID: "pat_doc_1", FirstName: "Test", LastName: "Patient"}); err != nil {
+		t.Fatalf("create patient: %v", err)
+	}
+	service := services.NewDocumentService(sqlite.NewDocumentRepository(db), tempDir, auditSvc)
+
+	b64 := base64.StdEncoding.EncodeToString([]byte("hello"))
+	// patientID "" is a clinic document; a real ID is a patient document.
+	for _, patientID := range []string{"pat_doc_1", ""} {
+		doc, err := service.SaveDocumentBase64(token, patientID, "Doc", "", string(domain.DocumentTypePDF), "application/pdf", b64)
+		if err != nil {
+			t.Fatalf("save document (patient %q): %v", patientID, err)
+		}
+		if err := service.DeleteDocument(token, doc.ID); err != nil {
+			t.Fatalf("delete document (patient %q): %v", patientID, err)
+		}
+		entries, err := auditSvc.GetAuditLogs(token, patientID, 100, "")
+		if err != nil {
+			t.Fatalf("get audit logs (patient %q): %v", patientID, err)
+		}
+		for _, action := range []domain.AuditAction{domain.AuditActionCreate, domain.AuditActionDelete} {
+			var found *domain.AuditLogEntry
+			for _, e := range entries {
+				if e.Resource == "document" && e.Action == action {
+					found = e
+					break
+				}
+			}
+			if found == nil {
+				t.Fatalf("no document audit entry for action %s (patient %q)", action, patientID)
+			}
+			// Clinic documents (patientID "") must stay unattributed to any patient.
+			if found.PatientID != patientID {
+				t.Errorf("document %s audit patient_id = %q, want %q", action, found.PatientID, patientID)
+			}
+			if found.ResourceID != doc.ID {
+				t.Errorf("document %s audit resource_id = %q, want %q (patient %q)", action, found.ResourceID, doc.ID, patientID)
+			}
+		}
+	}
 }
