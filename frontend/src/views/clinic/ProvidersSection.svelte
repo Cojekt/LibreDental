@@ -132,6 +132,7 @@
 
   $effect(() => {
     const currentProviders = providers;
+    void auth.token;
     untrack(() => {
       loadProviderStates(currentProviders);
     });
@@ -141,7 +142,7 @@
     for (const p of provs) {
       const gen = (providerGen[p.id] = (providerGen[p.id] || 0) + 1);
       try {
-        const tc = await TimecardService.GetActiveTimecard(p.id);
+        const tc = await TimecardService.GetActiveTimecard(auth.token, p.id);
         if (providerGen[p.id] === gen) {
           activeTimecards[p.id] = tc;
         }
