@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { m } from "../../paraglide/messages.js";
-  import type { Timecard } from "@bindings/domain/models.js";
+  import type { CountryConfig, Timecard } from "@bindings/domain/models.js";
   import { TimecardService } from "@bindings/services/index.js";
   import Modal from "../../components/ui/Modal.svelte";
   import ConfirmModal from "../../components/ui/ConfirmModal.svelte";
   import StatusBadge from "../../components/ui/StatusBadge.svelte";
+  import { formatCurrency } from "$lib/currency.js";
   import { getLocalDateString } from "$lib/date.js";
   import { handleError } from "$lib/error.js";
   import { auth } from "../../stores/auth.svelte.js";
@@ -14,13 +15,19 @@
     showModal = $bindable(false),
     providerId = "",
     providerName = "",
+    countryMeta = null,
+    currency = "",
     onrefresh,
   }: {
     showModal: boolean;
     providerId: string;
     providerName: string;
+    countryMeta?: CountryConfig | null;
+    currency?: string;
     onrefresh: () => Promise<void>;
   } = $props();
+
+  const displayCurrency = $derived(currency || countryMeta?.default_currency);
 
   let timecards = $state<Timecard[]>([]);
   let loading = $state(false);
@@ -272,7 +279,7 @@
                 {/if}
               </td>
               <td class="py-2.5 font-mono text-emerald-400">
-                ${(t.total_pay / 100).toFixed(2)}
+                {formatCurrency(t.total_pay, displayCurrency)}
               </td>
               <td class="py-2.5">
                 {#if t.paid_at}
