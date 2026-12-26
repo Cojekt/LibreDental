@@ -32,7 +32,7 @@
     "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^26.6.12",
     "@typescript/native": "npm:typescript@^7.0.2",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.63.0",
