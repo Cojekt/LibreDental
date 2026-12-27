@@ -46,8 +46,13 @@ func TestDocumentService_ExportReportsDestinationCloseFailure(t *testing.T) {
 		t.Fatalf("session: %v", err)
 	}
 
+	const patientID = "pat_export_close"
+	if err := sqlite.NewPatientRepository(db).Create(context.Background(), &domain.Patient{ID: patientID, FirstName: "Test", LastName: patientID}); err != nil {
+		t.Fatalf("create patient: %v", err)
+	}
+
 	svc := NewDocumentService(sqlite.NewDocumentRepository(db), dir, audit)
-	doc, err := svc.SaveDocumentBase64(token, "", "notes.txt", "", "other", "text/plain", "aGVsbG8=")
+	doc, err := svc.SaveDocumentBase64(token, patientID, "notes.txt", "", "other", "text/plain", "aGVsbG8=")
 	if err != nil {
 		t.Fatalf("save document: %v", err)
 	}
@@ -64,6 +69,16 @@ func TestDocumentService_ExportReportsDestinationCloseFailure(t *testing.T) {
 
 	err = svc.ExportDocumentToPath(token, doc.ID, filepath.Join(dir, "exported.txt"))
 	if err == nil {
-		t.Errorf("ExportDocumentToPath with failing destination close = nil, want close error")
+		t.Fatalf("ExportDocumentToPath with failing destination close = nil, want close error")
+	}
+
+	logs, err := audit.GetAuditLogs(token, patientID, 100, "")
+	if err != nil {
+		t.Fatalf("get audit logs: %v", err)
+	}
+	for _, l := range logs {
+		if l.Action == domain.AuditActionExport {
+			t.Errorf("export audit entry written despite destination close failure: %+v", l)
+		}
 	}
 }
