@@ -57,14 +57,14 @@ type NotificationResult struct {
 // NotificationProvider defines the contract for any external notification integration
 // (an email, SMS, or voice-call vendor).
 type NotificationProvider interface {
-	// Name returns the unique identifier for this provider (e.g., "twilio_sms", "sendgrid_email", "mock").
+	// Name returns the unique identifier for this provider (e.g., "smtp_email", "aws_sms").
 	Name() string
 
 	// Channel returns which delivery channel this provider handles.
 	Channel() NotificationChannel
 
 	// Send delivers the message via the external system.
-	// config contains the decrypted credentials and settings for this provider.
+	// config holds this provider's credentials and settings as stored in the OS keychain, unredacted.
 	Send(ctx context.Context, msg *NotificationMessage, config map[string]string) (*NotificationResult, error)
 }
 
