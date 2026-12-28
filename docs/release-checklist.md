@@ -196,7 +196,7 @@ enforced in Go, not in the UI.
   (`GetSupportedCountries`, `GetCountryConfig`), locale/theme/window settings,
   provider-name lists, and the procedure-code/bundle/fee catalogs. `SecretsService` is not
   bound (check `main.go`), so its methods don't need a token. Known open items:
-  `TimecardService` reads (staff payroll) are still ungated, and so are the clinic profile
+  the clinic profile
   and operatory list (`GetConfig`, `ListOperatories`; tracked in #296). The app still
   calls `GetConfig` before sign-in at boot to decide whether to show onboarding, so
   gating it needs a sessionless replacement for that check.

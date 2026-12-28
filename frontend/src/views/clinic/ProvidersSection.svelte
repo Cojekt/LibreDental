@@ -3,6 +3,7 @@
   import { TimecardService, PracticeConfigService } from "@bindings/services/index.js";
   import { untrack } from "svelte";
   import { auth } from "../../stores/auth.svelte.js";
+  import { errorCode } from "../../lib/error.js";
   import Modal from "../../components/ui/Modal.svelte";
   import FormField from "../../components/ui/FormField.svelte";
   import Input from "../../components/ui/Input.svelte";
@@ -139,6 +140,7 @@
 
   $effect(() => {
     const currentProviders = providers;
+    void auth.token;
     untrack(() => {
       loadProviderStates(currentProviders);
     });
@@ -148,11 +150,16 @@
     for (const p of provs) {
       const gen = (providerGen[p.id] = (providerGen[p.id] || 0) + 1);
       try {
-        const tc = await TimecardService.GetActiveTimecard(p.id);
+        const tc = await TimecardService.GetActiveTimecard(auth.token, p.id);
         if (providerGen[p.id] === gen) {
           activeTimecards[p.id] = tc;
         }
       } catch (e) {
+        // A revoked session fails closed on every read; end the session instead of leaving rows loading.
+        if (errorCode(e) === "unauthorized") {
+          auth.logout();
+          return;
+        }
         if (providerGen[p.id] === gen) {
           activeTimecards[p.id] = undefined;
         }
