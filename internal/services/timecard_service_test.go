@@ -270,3 +270,20 @@ func TestTimecardService_ReadsRequireSession(t *testing.T) {
 		t.Fatalf("Expected GetActiveTimecard without an audit service to be unauthorized, got %v", err)
 	}
 }
+
+func TestTimecardService_GetTotalOwedWithSession(t *testing.T) {
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "main.db"))
+	if err != nil {
+		t.Fatalf("Failed to open sqlite db: %v", err)
+	}
+	defer db.Close()
+
+	service, token := newSessionTimecardService(t, db, sqlite.NewTimecardRepository(db))
+	total, err := service.GetTotalOwed(token, "prov_read")
+	if err != nil {
+		t.Fatalf("GetTotalOwed with a valid session: want no error, got %v", err)
+	}
+	if total != 0 {
+		t.Fatalf("GetTotalOwed with no timecards: want 0, got %d", total)
+	}
+}

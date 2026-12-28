@@ -3,6 +3,7 @@
   import { TimecardService, PracticeConfigService } from "@bindings/services/index.js";
   import { untrack } from "svelte";
   import { auth } from "../../stores/auth.svelte.js";
+  import { errorCode } from "../../lib/error.js";
   import Modal from "../../components/ui/Modal.svelte";
   import FormField from "../../components/ui/FormField.svelte";
   import Input from "../../components/ui/Input.svelte";
@@ -147,6 +148,11 @@
           activeTimecards[p.id] = tc;
         }
       } catch (e) {
+        // A revoked session fails closed on every read; end the session instead of leaving rows loading.
+        if (errorCode(e) === "unauthorized") {
+          auth.logout();
+          return;
+        }
         if (providerGen[p.id] === gen) {
           activeTimecards[p.id] = undefined;
         }
